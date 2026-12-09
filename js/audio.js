@@ -92,6 +92,14 @@ export class Audio {
       n.connect(f); f.connect(g); g.connect(o); n.start(t, Math.random()); n.stop(t + 0.3);
     }
   }
+  door(d) {
+    if (!this.ctx || !d) return; const [g0, pan, dist] = this.spatial(d.cx, d.y + 1, d.cz); if (dist > 60) return;
+    const c = this.ctx, t = c.currentTime, o = this.out(pan);
+    const n = this.noiseSrc(); const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.setValueAtTime(500, t); f.frequency.linearRampToValueAtTime(900, t + 0.25); f.Q.value = 4;
+    const g = c.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(g0 * 0.5, t + 0.05); g.gain.exponentialRampToValueAtTime(0.0005, t + 0.35);
+    n.connect(f); f.connect(g); g.connect(o); n.start(t, Math.random()); n.stop(t + 0.4);
+    const k = c.createOscillator(); k.type = 'square'; k.frequency.value = 140; const kg = c.createGain(); kg.gain.setValueAtTime(g0 * 0.15, t + 0.3); kg.gain.exponentialRampToValueAtTime(0.0005, t + 0.38); k.connect(kg); kg.connect(o); k.start(t + 0.3); k.stop(t + 0.4);
+  }
   deafen(sec) {
     if (!this.ctx || !this.master) return; const c = this.ctx, t = c.currentTime;
     const g = this.master.gain; g.cancelScheduledValues(t); g.setValueAtTime(this.vol * 0.08, t); g.linearRampToValueAtTime(this.vol, t + sec);

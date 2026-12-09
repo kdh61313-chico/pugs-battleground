@@ -224,6 +224,7 @@ export class Game {
       case 'gr': this.spawnGrenade(e[2], +e[3], +e[4], +e[5], +e[6], +e[7], +e[8], +e[9], peer); break;
       case 'rv': if (e[2] === this.myPeer) this.gotRevived(peer); break;
       case 'gb': this.shatterGlass(e[2] | 0, false); break;
+      case 'do': this.world.setDoor(e[2] | 0, !!e[3], e[4] | 0 || 1); this.audio.door && this.audio.door(this.world.doors[e[2] | 0]); break;
       case 'ch': { const a = this.lobbyPeers().find((x) => x.peer === peer); this.addChat(a ? a.name : '???', String(e[2]).slice(0, 80)); break; }
     }
   }
@@ -532,6 +533,14 @@ export class Game {
     if (this.isHost) this.bots.explosion(x, y, z, owner, dmgAt);
   }
 
+  // ===================== doors =====================
+  toggleDoor(id, px, pz) {
+    const W = this.world, d = W.doors[id]; if (!d) return;
+    const open = d.target === 0; const sign = open ? W.doorSwing(id, px, pz) : d.sign;
+    W.setDoor(id, open, sign); this.audio.door && this.audio.door(d);
+    this.emit('do', id, open ? 1 : 0, sign);
+  }
+
   // ===================== glass =====================
   shatterGlass(id, broadcast) {
     if (!this.world.breakGlass(id)) return;
@@ -665,7 +674,8 @@ export class Game {
     this.updatePlayer(dt);
     if (this.isHost) { this.bots.update(dt); this.hostCheckEnd(); }
     this.updateBullets(dt);
-    this.updateGrenades(dt); this.updateFires(dt);
+    this.updateGrenades(dt); this.updateFires(dt); this.world.updateDoors(dt);
+    if (this.isHost) { this.botDoorT = (this.botDoorT || 0) - dt; if (this.botDoorT <= 0) { this.botDoorT = 0.25; const W = this.world; for (const a of this.bots.list) { if (a.st !== 'ground') continue; const dn = W.doorNear(a.pos.x, a.pos.z, a.pos.y, 1.25); if (dn && W.doors[dn.id].target === 0) this.toggleDoor(dn.id, a.pos.x, a.pos.z); } } }
     // actors
     for (const a of this.actors.values()) {
       if (!(a.isBot && this.isHost)) a.interp(now, INTERP);

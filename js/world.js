@@ -65,6 +65,7 @@ class Builder {
 }
 
 // ---------- local frame for 90° rotated buildings ----------
+const _dm = new THREE.Matrix4(), _ds = new THREE.Vector3();
 class Frame {
   constructor(x, y, z, k) { this.x = x; this.y = y; this.z = z; this.k = ((k % 4) + 4) % 4; }
   pt(lx, lz) {
@@ -86,7 +87,7 @@ export class World {
     this.noise = makeNoise(MAP_SEED);
     this.H = new Float32Array(N * N);
     this.boxes = []; // flat array, 6 per box
-    this.lootPoints = []; this.glassPanes = [];
+    this.lootPoints = []; this.glassPanes = []; this.doors = [];
     this.towns = TOWNS.map((t) => ({ ...t }));
     this.roads = [];
     this.footprints = [];
@@ -166,7 +167,7 @@ export class World {
     progress(0.85, '충돌 데이터 정리 중');
     await tick();
     this.finalizeCollision();
-    this.buildGlass();
+    this.buildGlass(); this.buildDoors();
     this.buildMapCanvas();
     this.buildGrass();
     progress(1, '완료');
@@ -220,7 +221,43 @@ export class World {
     this.scene.add(im); this.glassMesh = im;
   }
   isGlassBox(i) { return this.boxGlass && this.boxGlass[i] >= 0; }
-  glassBlocks(i) { const g = this.boxGlass[i]; return g < 0 || !this.glassBroken[g]; }
+  // boxGlass: -1 solid, >=0 glass pane id, <=-2 door id (-(id+2))
+  glassBlocks(i) { const g = this.boxGlass[i]; if (g === -1) return true; if (g >= 0) return !this.glassBroken[g]; return this.doors[-g - 2].open < 0.5; }
+  // ---------- doors (open/close with F) ----------
+  addDoor(f, axis, a0, a1, c, y0, h) {
+    const W = a1 - a0 - 0.04; if (W < 0.5) return;
+    const hl = axis === 'x' ? f.pt(a0 + 0.02, c) : f.pt(c, a0 + 0.02); const tl = axis === 'x' ? f.pt(a1 - 0.02, c) : f.pt(c, a1 - 0.02);
+    const dx = (tl[0] - hl[0]) / W, dz = (tl[1] - hl[1]) / W;
+    const id = this.doors.length;
+    const box = axis === 'x' ? f.aabb(a0 + 0.02, y0, c - 0.03, a1 - 0.02, y0 + h - 0.02, c + 0.03) : f.aabb(c - 0.03, y0, a0 + 0.02, c + 0.03, y0 + h - 0.02, a1 - 0.02);
+    this.doors.push({ hx: hl[0], hz: hl[1], y: f.y + y0, w: W, h: h - 0.04, dx, dz, open: 0, target: 0, sign: 1, cx: (hl[0] + tl[0]) / 2, cz: (hl[1] + tl[1]) / 2 });
+    this.addCol(box, -(id + 2));
+  }
+  buildDoors() {
+    const n = this.doors.length; if (!n) return;
+    const geo = new THREE.BoxGeometry(1, 1, 0.045); geo.translate(0.5, 0.5, 0);
+    const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.7 });
+    const im = new THREE.InstancedMesh(geo, mat, n); im.castShadow = true; im.receiveShadow = true;
+    const cols = [0x6a4a30, 0x7a5a3a, 0x5a5f66, 0x8a7a62, 0x4a3a2e]; const c = new THREE.Color();
+    this.doors.forEach((d, i) => { c.setHex(cols[i % cols.length]); im.setColorAt(i, c); this.doorMatrix(i, im); });
+    im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true;
+    this.scene.add(im); this.doorMesh = im; this.doorAnim = new Set();
+  }
+  doorMatrix(i, im = this.doorMesh) {
+    const d = this.doors[i]; const ang = d.sign * d.open * Math.PI / 2; // rotate the panel around its hinge
+    const cs = Math.cos(ang), sn = Math.sin(ang); const ex = d.dx * cs - d.dz * sn, ez = d.dx * sn + d.dz * cs;
+    const m = _dm.makeRotationY(Math.atan2(-ez, ex)); m.scale(_ds.set(d.w, d.h, 1)); m.setPosition(d.hx, d.y, d.hz);
+    im.setMatrixAt(i, m);
+  }
+  setDoor(i, open, sign) { const d = this.doors[i]; if (!d) return; d.target = open ? 1 : 0; if (open && sign) d.sign = sign; this.doorAnim.add(i); }
+  updateDoors(dt) {
+    if (!this.doorAnim || !this.doorAnim.size) return;
+    for (const i of this.doorAnim) { const d = this.doors[i]; const s = Math.sign(d.target - d.open); d.open = clamp(d.open + s * dt * 3.2, 0, 1); this.doorMatrix(i); if (d.open === d.target) this.doorAnim.delete(i); }
+    this.doorMesh.instanceMatrix.needsUpdate = true;
+  }
+  // which way to swing so the door opens away from someone standing at (px, pz)
+  doorSwing(i, px, pz) { const d = this.doors[i]; const nx = -d.dz, nz = d.dx; const side = (px - d.cx) * nx + (pz - d.cz) * nz; return side > 0 ? -1 : 1; }
+  doorNear(px, pz, py, r = 1.6) { let best = -1, bd = r; for (let i = 0; i < this.doors.length; i++) { const d = this.doors[i]; if (Math.abs(py - d.y) > 1.5) continue; const dd = Math.hypot(px - d.cx, pz - d.cz); if (dd < bd) { bd = dd; best = i; } } return best < 0 ? null : { id: best, d: bd }; }
   breakGlass(id) {
     if (id < 0 || !this.glassBroken || this.glassBroken[id]) return false;
     this.glassBroken[id] = 1;
@@ -263,7 +300,7 @@ export class World {
     const B = this.boxArr;
     this.forBoxes(x - r, z - r, x + r, z + r, (o) => {
       if (x + r * 0.6 < B[o] || x - r * 0.6 > B[o + 3] || z + r * 0.6 < B[o + 2] || z - r * 0.6 > B[o + 5]) return;
-      if (this.boxGlass[o / 6] >= 0) return;
+      if (this.boxGlass[o / 6] !== -1) return;
       const top = B[o + 4];
       if (top <= footY + STEP && top > g) g = top;
     });
@@ -299,7 +336,7 @@ export class World {
     let c = Infinity; const B = this.boxArr;
     this.forBoxes(x - r, z - r, x + r, z + r, (o) => {
       if (x < B[o] || x > B[o + 3] || z < B[o + 2] || z > B[o + 5]) return;
-      if (this.boxGlass[o / 6] >= 0) return;
+      if (this.boxGlass[o / 6] !== -1) return;
       if (B[o + 1] >= y && B[o + 1] < c) c = B[o + 1];
     });
     return c;
@@ -325,7 +362,7 @@ export class World {
         if (c) for (let k = 0; k < c.length; k++) {
           const i = c[k]; if (st[i] === sid) continue; st[i] = sid;
           const gi = this.boxGlass[i];
-          if (gi >= 0 && (!glass || this.glassBroken[gi])) continue;
+          if (gi <= -2 || (gi >= 0 && (!glass || this.glassBroken[gi]))) continue; // doors don't stop bullets (like PUBG)
           const o = i * 6;
           let t1 = (B[o] - ox) * idx, t2 = (B[o + 3] - ox) * idx;
           let tmin = Math.min(t1, t2), tmax = Math.max(t1, t2), ax = 0;
@@ -501,6 +538,7 @@ export class World {
       seg(cur, o[0], 0, h);
       seg(o[0], o[1], 0, o[2]);
       seg(o[0], o[1], o[3], h);
+      if (o[2] === 0 && o[1] - o[0] <= 1.5 && !o[5]) this.addDoor(f, axis, o[0], o[1], c, y0, o[3]);
       if (o[4] || o[2] === 0) { // frames + sills
         const prev = this.bMain.cur; this.M(4);
         const fc = this.frameColor || C(0xe8e4dc), ft = t + 0.04, fw = 0.07;

@@ -459,7 +459,11 @@ export const PlayerMixin = {
       const tg = this.actors.get(me.action.target);
       if (!key('KeyF') || !tg || tg.st !== 'down' || tg.pos.distanceTo(me.pos) > 2.6) me.action = null;
     }
+    const dn = canAct && !downMate ? W.doorNear(me.pos.x, me.pos.z, me.pos.y, 1.7) : null;
+    let doorFirst = false;
+    if (dn) { const D = W.doors[dn.id]; const ang = Math.abs(angDiff(me.yaw, Math.atan2(D.cx - me.pos.x, D.cz - me.pos.z))); doorFirst = ang < 1.1 && (!me.nearby.length || dn.d < 1.1 || ang < 0.5); }
     if (downMate && !me.action) { prompt = `[F] 길게 눌러 ${downMate.name} 부활`; if (key('KeyF')) me.action = { kind: 'revive', target: downMate.id, t: 0, dur: 8, label: `${downMate.name} 부활 중` }; }
+    else if (doorFirst) { const D = W.doors[dn.id]; prompt = `[F] 문 ${D.target ? '닫기' : '열기'}`; if (press('KeyF')) this.toggleDoor(dn.id, me.pos.x, me.pos.z); }
     else if (me.nearby.length && canAct) {
       // pick the one closest to the view direction
       let best = me.nearby[0]; let bs = 1e9;
