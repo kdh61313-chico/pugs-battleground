@@ -211,7 +211,10 @@ export class World {
   buildGlass() {
     const n = this.glassPanes.length; this.glassBroken = new Uint8Array(n);
     if (!n) return;
-    const mat = new THREE.MeshStandardMaterial({ color: 0x9fc4d8, transparent: true, opacity: 0.34, roughness: 0.05, metalness: 0.5, depthWrite: false });
+    const mat = new THREE.MeshStandardMaterial({ color: 0x7f9fb4, transparent: true, opacity: 0.5, roughness: 0.12, metalness: 0.15, depthWrite: false });
+    mat.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', `float fres = pow(1.0 - clamp(abs(dot(normalize(vViewPosition), normal)), 0.0, 1.0), 2.0);
+      outgoingLight = mix(outgoingLight, vec3(0.62, 0.74, 0.86), 0.28 + 0.5 * fres); diffuseColor.a = mix(diffuseColor.a, 0.85, fres);
+      #include <opaque_fragment>`); };
     const im = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), mat, n);
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion();
     // visual pane is inset from the opening (so it never shares a plane with reveals/frames) and paper-thin
@@ -1066,6 +1069,7 @@ export class World {
           float rx2 = texture2D(uDetail, vWP.zy*0.9).b, rz2 = texture2D(uDetail, vWP.xy*0.9).b;
           vec3 rock = vec3(0.46,0.44,0.41) * (0.62 + 0.55*rr + 0.15*(rx2*bw.x + rz2*bw.z + dC*bw.y));
           float rockM = smoothstep(0.2, 0.42, 1.0 - nW.y);
+          float lum = dot(grass, vec3(0.3, 0.59, 0.11)); grass = mix(grass, vec3(lum), 0.2 * green) * mix(vec3(1.0), vec3(1.02, 0.97, 0.86), green);
           diffuseColor.rgb = mix(grass, rock, rockM);`);
     };
     const mesh = new THREE.Mesh(g, mat);
@@ -1074,10 +1078,10 @@ export class World {
     // buildings
     const bm = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88, metalness: 0.02 });
     bm.onBeforeCompile = (sh) => {
-      sh.uniforms.uDetail = { value: detail };
+      sh.uniforms.uDetail = { value: detail }; sh.uniforms.uH = this.waterUniforms.uH;
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aMat; varying float vMat; varying vec3 vWP; varying vec3 vWN;').replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWP = (modelMatrix*vec4(transformed,1.0)).xyz; vWN = normal; vMat = aMat;');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-        varying vec3 vWP; varying vec3 vWN; varying float vMat; uniform sampler2D uDetail;
+        varying vec3 vWP; varying vec3 vWN; varying float vMat; uniform sampler2D uDetail; uniform sampler2D uH;
         float h21(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }`)
         .replace('#include <color_fragment>', `#include <color_fragment>
           vec3 an = abs(normalize(vWN));
@@ -1108,7 +1112,13 @@ export class World {
           else if (m < 7.5) { float pl = vWP.x/0.14; float fr = fract(pl); float id = floor(pl); f = (0.82 + (h21(vec2(id,7.0))-0.5)*0.22 + 0.08*n3) * (1.0 - 0.3*step(fr,0.05)); c *= vec3(1.08,0.95,0.82); }
           else if (m < 8.5) { vec2 gg = fract(vWP.xz/0.5); float gr = clamp(step(gg.x,0.03)+step(gg.y,0.03),0.,1.); float id = h21(floor(vWP.xz/0.5)); c = mix(vec3(0.8,0.78,0.74)*(0.92+id*0.12), vec3(0.38), gr); }
           else { f = 0.72 + 0.22*n3 + 0.1*n1; }
-          diffuseColor.rgb = c * f;`);
+          // weathering: dirt splashed up from the ground, rain streaks running down the walls, darker roof edges
+          float gH = texture2D(uH, (vWP.xz + ${HALF.toFixed(1)}) / ${SIZE.toFixed(1)}).r * 48.0 - 24.0;
+          float above = vWP.y - max(gH, -1.0);
+          float grime = 1.0 - 0.32 * (1.0 - smoothstep(0.0, 1.6, above)) * (an.y < 0.5 ? 1.0 : 0.4);
+          float streak = an.y < 0.5 ? texture2D(uDetail, vec2(hz * 0.9, vWP.y * 0.035)).g : 0.5;
+          float rain = 1.0 - 0.16 * smoothstep(0.5, 0.85, streak) * (m < 0.5 || m > 2.5 && m < 3.5 || m < 1.5 ? 1.0 : 0.5);
+          diffuseColor.rgb = c * f * grime * rain;`);
     };
     const gm = new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, opacity: 0.32, roughness: 0.05, metalness: 0.4, depthWrite: false });
     this.buildingMeshes = [];
