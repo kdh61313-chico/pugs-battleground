@@ -179,6 +179,10 @@ export class Audio {
         const n = this.noiseSrc(); const fn = c.createBiquadFilter(); fn.type = 'lowpass'; fn.frequency.value = 600; n.connect(fn); const gn = c.createGain(); gn.gain.value = 0.4; fn.connect(gn); gn.connect(f);
         f.connect(g); o1.start(); o2.start(); n.start();
         L = { g, f };
+      } else if (name === 'engine') {
+        const o1 = c.createOscillator(); o1.type = 'sawtooth'; o1.frequency.value = 40; const o2 = c.createOscillator(); o2.type = 'square'; o2.frequency.value = 20;
+        const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 300; const g2 = c.createGain(); g2.gain.value = 0.35; o1.connect(f); o2.connect(g2); g2.connect(f); f.connect(g); o1.start(); o2.start();
+        L = { g, f, o1, o2 };
       } else if (name === 'zone') {
         const o1 = c.createOscillator(); o1.type = 'sawtooth'; o1.frequency.value = 110; const lfo = c.createOscillator(); lfo.frequency.value = 7; const lg = c.createGain(); lg.gain.value = 30; lfo.connect(lg); lg.connect(o1.frequency);
         const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 900; f.Q.value = 2; o1.connect(f); f.connect(g); o1.start(); lfo.start();
@@ -191,7 +195,8 @@ export class Audio {
     }
     const t = this.ctx.currentTime;
     L.g.gain.setTargetAtTime(level, t, 0.15);
-    if (freq) L.f.frequency.setTargetAtTime(freq, t, 0.2);
+    if (freq && L.o1 && name === 'engine') { L.o1.frequency.setTargetAtTime(freq, t, 0.1); L.o2.frequency.setTargetAtTime(freq / 2, t, 0.1); L.f.frequency.setTargetAtTime(200 + freq * 6, t, 0.1); }
+    else if (freq) L.f.frequency.setTargetAtTime(freq, t, 0.2);
   }
   stopLoops() { for (const k in this.loops) this.loop(k, 0); }
 }

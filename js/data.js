@@ -59,6 +59,7 @@ export const ITEMS = {
   molotov: { name: '화염병', kind: 'throw', w: 18, stack: 1, color: 0x9a5a2a },
   stun: { name: '섬광탄', kind: 'throw', w: 12, stack: 1, color: 0x4a6a8a },
   adrenaline: { name: '아드레날린 주사기', kind: 'boost', w: 20, stack: 1, time: 8, boost: 100, color: 0xd94a4a },
+  gascan: { name: '연료통', kind: 'fuel', w: 20, stack: 1, time: 5, color: 0xb8281e },
   belt: { name: '유틸리티 벨트', kind: 'belt', lvl: 1, cap: 50, color: 0x5a4a32 },
   pan: { name: '프라이팬', kind: 'melee', w: 0, dmg: 80, range: 1.9, rate: 0.85, color: 0x2a2a2c, block: true },
   machete: { name: '마체테', kind: 'melee', w: 0, dmg: 60, range: 1.8, rate: 0.6, color: 0x9aa0a6 },
@@ -101,7 +102,7 @@ export const LOOT_ATTACH = [['s_red', 10], ['s_holo', 9], ['s_2x', 7], ['s_4x', 
 export const LOOT_ARMOR = [['helm1', 12], ['helm2', 6], ['helm3', 0.8], ['vest1', 12], ['vest2', 6], ['vest3', 0.8], ['bag1', 10], ['bag2', 6], ['bag3', 1.2], ['belt', 5]];
 export const LOOT_MELEE = [['pan', 5], ['machete', 3], ['crowbar', 3], ['sickle', 3]];
 export const LOOT_HEAL = [['bandage', 14], ['firstaid', 6], ['medkit', 1]];
-export const LOOT_BOOST = [['energy', 6], ['painkiller', 4], ['adrenaline', 0.4]];
+export const LOOT_BOOST = [['energy', 6], ['painkiller', 4], ['adrenaline', 0.4], ['gascan', 2.5]];
 export const LOOT_THROW = [['frag', 6], ['smoke', 4], ['molotov', 3], ['stun', 3]];
 export const CARE_LOOT = [['wraith', 3], ['hailstorm', 3], ['s_8x', 2], ['vest3', 3], ['helm3', 3], ['medkit', 3], ['bag3', 2], ['x_eq', 1], ['adrenaline', 2]];
 

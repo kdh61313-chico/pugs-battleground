@@ -521,6 +521,12 @@ export class Hud {
   }
 
   // ---------- per-frame ----------
+  vehicleInfo(v) {
+    let el = $('vehHud'); if (!el) { el = document.createElement('div'); el.id = 'vehHud'; $('hud').appendChild(el); }
+    el.style.display = 'flex'; this.vehShownT = performance.now();
+    const kmh = Math.round(Math.abs(v.spd) * 3.6);
+    el.innerHTML = `<div><b class="num">${kmh}</b><span>km/h</span></div><div class="vb"><span>연료</span><i><em style="width:${v.fuel}%;background:${v.fuel < 20 ? '#ff5a4a' : '#f2c14e'}"></em></i></div><div class="vb"><span>내구도</span><i><em style="width:${(v.hp / v.T.hp) * 100}%;background:${v.hp / v.T.hp < 0.3 ? '#ff5a4a' : '#7ed37e'}"></em></i></div>`;
+  }
   soundPing(x, z, kind, dist) {
     if (this.g.settings.soundViz === false) return;
     const P = (this.pings = this.pings || []);
@@ -588,6 +594,7 @@ export class Hud {
       $('zoneVig').style.opacity = alive && me.outside && me.st !== 'plane' ? 1 : 0;
     }
     this.drawPings(dt); this.drawItemTags();
+    if (!me.veh && this.vehShownT) { this.vehShownT = 0; const vh = $('vehHud'); if (vh) vh.style.display = 'none'; }
     // minimap
     this.drawMini();
     if ($('map').classList.contains('on')) { const span = 2000 / this.map.zoom; this.big.clearRect(0, 0, 1600, 1600); this.drawMapLayer(this.big, 1600, this.mapX0(), this.mapZ0(), span, { grid: true }); }

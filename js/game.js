@@ -9,6 +9,7 @@ import { LocalNet } from './net.js';
 import { glintMaterial } from './effects.js';
 import { PlayerMixin, newMe } from './player.js';
 import { BotManager } from './bots.js';
+import { Vehicles } from './vehicles.js';
 import { outfitCode, parseOutfit, randomOutfit } from './skins.js';
 
 const SEND_DT = 1 / 15, LOBBY_SEND_DT = 0.4;
@@ -22,7 +23,7 @@ export class Game {
     this.mode = 'menu';
     this.actors = new Map();
     this.items = new Map(); this.crates = new Map(); this.itemGrid = new Map(); this.itemMeshes = new Map();
-    this.bullets = []; this.grenades = []; this.fires = [];
+    this.bullets = []; this.grenades = []; this.fires = []; this.vehicles = new Vehicles(this);
     this.ev = []; this.evSeq = Math.floor(Math.random() * 1000); this.lastSeen = {};
     this.match = null; this.g = null;
     this.me = newMe();
@@ -176,6 +177,7 @@ export class Game {
     a.flags = s.a | 0; a.speed = (s.sp | 0) / 10; a.w = WEAPONS[s.w] ? s.w : null; a.mw = ITEMS[s.w] && ITEMS[s.w].kind === 'melee' ? s.w : null; a.wb = WEAPONS[s.wb] ? s.wb : null;
     a.hp = +s.hp || 0; a.kh = +s.kh || 0; a.gear = Array.isArray(s.g3) ? s.g3.map((x) => x | 0) : [0, 0, 0]; a.kills = s.kl | 0;
     a.mk = Array.isArray(s.mk) ? s.mk : null;
+    if (Array.isArray(s.vh) && this.vehicles) { const v = this.vehicles.list[s.vh[0] | 0]; if (v) { if (s.vh.length > 3) { this.vehicles.remote(s.vh, peer); this.vehicles.occupy(v, 0, peer); } else this.vehicles.occupy(v, s.vh[1] | 0, peer); a.inVeh = v; } } else a.inVeh = null;
     if (typeof s.sk === 'string' && s.sk !== a.skCode && s.sk.length < 80) { a.skCode = s.sk; a.applyOutfit(parseOutfit(s.sk)); }
     if (typeof s.wa === 'string' && s.wa.length < 60) { const q = s.wa.split(','); a.att = { s: q[0] || null, m: q[1] || null, g: q[2] || null, x: q[3] || null, k: a.gunSkin || null }; } else a.att = a.gunSkin ? { k: a.gunSkin } : null;
     if ((a.flags & 32) && !a.reloadT) a.reloadT = 0.001; else if (!(a.flags & 32)) a.reloadT = 0;
@@ -226,6 +228,10 @@ export class Game {
       case 'gr': this.spawnGrenade(e[2], +e[3], +e[4], +e[5], +e[6], +e[7], +e[8], +e[9], peer); break;
       case 'rv': if (e[2] === this.myPeer) this.gotRevived(peer); break;
       case 'gb': this.shatterGlass(e[2] | 0, false); break;
+      case 'vd': { const v = this.vehicles.list[e[2] | 0]; if (v && !v.dead) { v.hp -= +e[3] || 0; if (v.mine && v.hp <= 0) this.vehicles.damage(v, 0, peer); } break; }
+      case 'vf': { const v = this.vehicles.list[e[2] | 0]; if (v) v.fuel = +e[3] || 0; break; }
+      case 'vb': { const v = this.vehicles.list[e[2] | 0]; if (v) this.vehicles.boom(v, e[3] || peer); break; }
+      case 'vx': { const v = this.vehicles.list[e[2] | 0]; if (v && !v.mine) { v.x = e[3] / 10; v.y = e[4] / 10; v.z = e[5] / 10; v.yaw = e[6] / 100; v.fuel = e[7]; v.tgt = null; v.spd = 0; this.vehicles.place(v); } break; }
       case 'do': this.world.setDoor(e[2] | 0, !!e[3], e[4] | 0 || 1); this.audio.door && this.audio.door(this.world.doors[e[2] | 0]); break;
       case 'ch': { const a = this.lobbyPeers().find((x) => x.peer === peer); this.addChat(a ? a.name : '???', String(e[2]).slice(0, 80)); break; }
     }
@@ -260,10 +266,11 @@ export class Game {
     if (this.match) {
       P.gid = this.match.id; P.s = STI[me.st] ?? 3;
       P.p = [Math.round(me.pos.x * 10), Math.round(me.pos.y * 10), Math.round(me.pos.z * 10)];
-      P.r = [Math.round(me.yaw * 100), Math.round(me.pitch * 100)];
+      P.r = [Math.round((me.veh ? me.veh.yaw : me.yaw) * 100), Math.round(me.pitch * 100)];
       const held = this.heldWeapon();
       P.a = (me.crouch || me.mantle ? 1 : 0) | (me.sprinting ? 2 : 0) | (me.ads ? 4 : 0) | (held ? 8 : 0) | (held && held.att.m === 'm_supp' ? 16 : 0) | (me.action && me.action.kind === 'reload' ? 32 : 0) | (me.prone ? 64 : 0);
       if (held) P.wa = [held.att.s, held.att.m, held.att.g, held.att.x].map((x) => x || '').join(',');
+      if (me.veh) P.vh = me.st === 'drive' ? this.vehicles.pack(me.veh) : [me.veh.id, me.seat];
       P.sp = Math.round(me.hspeed * 10); P.w = held ? held.id : me.held === 4 && me.melee ? me.melee : 0;
       const back = me.slots.find((w, i) => w && i !== me.held && i < 2); P.wb = back ? back.id : 0;
       P.hp = Math.round(me.hp); P.kh = Math.round(me.kh);
@@ -302,6 +309,7 @@ export class Game {
     m.zones = makeZones(m.seed, m.sp, W);
     m.care = makeCare(m.seed, m.zones, W).map((c) => ({ ...c, state: 'wait' }));
     for (const it of makeLoot(m.seed, W.lootPoints)) this.addItem(it);
+    this.vehicles.spawn(m.seed);
     this.me = newMe();
     this.me.st = spectator ? 'spec' : 'plane';
     if (spectator) this.hud.banner('경기가 이미 진행 중입니다 — 관전 모드', 'info');
@@ -322,7 +330,7 @@ export class Game {
     this.itemMeshes.clear(); this.items.clear(); this.crates.clear(); this.itemGrid.clear();
     this.bullets = []; this.grenades.forEach((g) => this.scene.remove(g.mesh)); this.grenades = []; this.fires = [];
     this.fx.smokes.length = 0; this.fx.emitters.length = 0;
-    this.bots.clear();
+    this.bots.clear(); this.vehicles.clear();
     this.match = null; this.plane.visible = false;
     this.audio.stopLoops();
     if (this.me.charObj) { this.scene.remove(this.me.charObj.group); }
@@ -578,6 +586,13 @@ export class Game {
         }
         const wh = W.raycast(b.p.x, b.p.y, b.p.z, dx, dy, dz, len, true, 1);
         const wt = wh ? wh.t / len : 2;
+        const vh = this.vehicles.list.length ? this.vehicles.rayHit(b.p.x, b.p.y, b.p.z, ex, ey, ez) : null;
+        if (vh && vh.t < wt && !(best && best.t < vh.t)) {
+          const hx = b.p.x + dx * len * vh.t, hy = b.p.y + dy * len * vh.t, hz = b.p.z + dz * len * vh.t;
+          this.fx.impact(hx, hy, hz, -dx, -dy, -dz, 'box'); this.audio.impact({ x: hx, y: hy, z: hz }, 'box');
+          if (b.owner === this.myPeer) { this.vehicles.damage(vh.v, b.def.dmg * 0.5, b.owner); this.hud.hitMarker && this.hud.hitMarker('body', false); }
+          done = true; break;
+        }
         if (wh && wh.kind === 'glass' && !(best && best.t < wt)) {
           // bullet shatters the pane and keeps flying
           this.shatterGlass(wh.pane, true);
@@ -676,7 +691,7 @@ export class Game {
     this.updatePlayer(dt);
     if (this.isHost) { this.bots.update(dt); this.hostCheckEnd(); }
     this.updateBullets(dt);
-    this.updateGrenades(dt); this.updateFires(dt); this.world.updateDoors(dt);
+    this.updateGrenades(dt); this.updateFires(dt); this.world.updateDoors(dt); this.vehicles.update(dt);
     if (this.isHost) { this.botDoorT = (this.botDoorT || 0) - dt; if (this.botDoorT <= 0) { this.botDoorT = 0.25; const W = this.world; for (const a of this.bots.list) { if (a.st !== 'ground') continue; const dn = W.doorNear(a.pos.x, a.pos.z, a.pos.y, 1.25); if (dn && W.doors[dn.id].target === 0) this.toggleDoor(dn.id, a.pos.x, a.pos.z); } } }
     // actors
     for (const a of this.actors.values()) {
@@ -698,7 +713,7 @@ export class Game {
         if (a.reloadT > 0) a.reloadT += dt;
         const rel = a.reloadT > 0 && WEAPONS[a.w] ? Math.min(1, a.reloadT / WEAPONS[a.w].reload) : -1;
         ch.setGear(a.gear[0], a.gear[1], a.gear[2]); ch.setGun(a.w || a.mw, a.att); ch.setBack(a.wb);
-        if (d2 < 260 * 260 || a.st !== ch.lastSt) ch.animate(dt, { st: a.st, speed: spd, vx: lvx, vz: lvz, crouch: a.crouch, prone: a.prone, sprint: a.sprint, pitch: a.pitch, armed: !!a.w, ads: !!(a.flags & 4), reload: rel });
+        if (d2 < 260 * 260 || a.st !== ch.lastSt) ch.animate(dt, a.st === 'drive' || a.st === 'ride' ? { st: 'ground', speed: 0, vx: 0, vz: 0, crouch: true, prone: false, sprint: false, pitch: 0, armed: false, ads: false, reload: -1 } : { st: a.st, speed: spd, vx: lvx, vz: lvz, crouch: a.crouch, prone: a.prone, sprint: a.sprint, pitch: a.pitch, armed: !!a.w, ads: !!(a.flags & 4), reload: rel });
         ch.lastSt = a.st;
         // footsteps
         if (a.st === 'ground' && spd > 1.95 && d2 < 45 * 45) { a.stepT -= dt * spd; if (a.stepT <= 0) { a.stepT = 2.1; this.audio.step(a.pos, a.sprint ? 0.9 : a.crouch ? 0.2 : 0.55); if (!a.crouch && d2 < (a.sprint ? 32 * 32 : 20 * 20) && (a.team !== this.myTeam || this.match.mode === 1)) this.hud.soundPing(a.pos.x, a.pos.z, 'step', Math.sqrt(d2)); } }

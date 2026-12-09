@@ -65,7 +65,7 @@ export const PlayerMixin = {
       this.autoAttach(nw);
       if (me.held === -1 || me.held === slot || me.held === 3) this.equip(slot);
       finish(); hudT(`${d.name} 획득`); ok = true;
-    } else if (info.kind === 'ammo' || info.kind === 'heal' || info.kind === 'boost' || info.kind === 'throw') {
+    } else if (info.kind === 'ammo' || info.kind === 'heal' || info.kind === 'boost' || info.kind === 'throw' || info.kind === 'fuel') {
       taken = this.invAdd(type, it.qty);
       if (taken <= 0) { hudT('가방 공간이 부족합니다', 'warn'); return false; }
       if (taken < it.qty) {
@@ -99,7 +99,7 @@ export const PlayerMixin = {
   autoWorth(it) {
     const me = this.me, info = itemInfo(it.type);
     if (info.kind === 'ammo') return [0, 1, 2].some((i) => me.slots[i] && WEAPONS[me.slots[i].id].ammo === it.type);
-    if (info.kind === 'heal' || info.kind === 'boost' || info.kind === 'throw') return true;
+    if (info.kind === 'heal' || info.kind === 'throw' || (info.kind === 'boost' && it.type !== 'gascan')) return true;
     if (info.kind === 'attach') { const A = ATTACH[it.type]; return [0, 1, 2].some((i) => { const w = me.slots[i]; return w && WEAPONS[w.id].slots.includes(A.slot) && !w.att[A.slot] && this.attachFits(w, it.type); }); }
     if (info.kind === 'helm' || info.kind === 'vest') { const cur = me[info.kind]; return !cur || ITEMS[cur.type].lvl < info.lvl; }
     if (info.kind === 'bag') return !me.bag || ITEMS[me.bag].lvl < info.lvl;
@@ -243,6 +243,7 @@ export const PlayerMixin = {
     if (me.st !== 'ground' && me.st !== 'swim') return;
     if (it.kind === 'heal' && me.hp >= it.cap) { this.hud.toast(it.cap < 100 ? `체력 ${it.cap} 이상에서는 사용할 수 없습니다` : '체력이 가득 찼습니다', 'warn'); return; }
     if (it.kind === 'throw') { me.throwSel = type; this.equip(3); return; }
+    if (it.kind === 'fuel') { const v = this.vehicles.nearest(me.pos, 4.5); if (!v) { this.hud.toast('차량 가까이에서 사용하세요', 'warn'); return; } if (v.fuel >= 99) { this.hud.toast('연료가 가득 찼습니다', 'warn'); return; } me.fuelTarget = v.id; }
     me.action = { kind: 'use', type, t: 0, dur: it.time, label: it.name + ' 사용 중' };
     me.ads = false;
   },
@@ -273,6 +274,7 @@ export const PlayerMixin = {
       const it = ITEMS[a.type]; if (this.invTake(a.type, 1) <= 0) return;
       if (it.kind === 'heal') me.hp = Math.max(me.hp, Math.min(it.cap, me.hp + it.heal));
       else if (it.kind === 'boost') me.boost = Math.min(100, me.boost + it.boost);
+      else if (it.kind === 'fuel') { const v = this.vehicles.list[me.fuelTarget]; if (v) { v.fuel = 100; this.emit('vf', v.id, 100); this.hud.toast(`${v.T.name} 연료 가득`); } }
       this.audio.ui('heal');
     } else if (a.kind === 'revive') {
       this.emit('rv', a.target); this.hud.toast('팀원을 일으켰습니다');
@@ -372,6 +374,10 @@ export const PlayerMixin = {
     if (press('Tab')) this.hud.toggleInventory();
     if (press('KeyV')) { me.fpp = !me.fpp; this.hud.toast(me.fpp ? '1인칭 시점' : '3인칭 시점'); }
 
+    // ===== vehicles =====
+    if (me.veh && me.st !== 'drive' && me.st !== 'ride') this.leaveVehicle(false);
+    if (me.st === 'drive' || me.st === 'ride') { this.updateVehicleMe(dt, fwd, side, key, press); return this.updateCamera(dt); }
+
     // ===== plane =====
     if (me.st === 'plane') {
       const P = planePos(m.plane, m.t); me.pos.set(P[0], P[1] - 4, P[2]);
@@ -460,10 +466,12 @@ export const PlayerMixin = {
       const tg = this.actors.get(me.action.target);
       if (!key('KeyF') || !tg || tg.st !== 'down' || tg.pos.distanceTo(me.pos) > 2.6) me.action = null;
     }
-    const dn = canAct && !downMate ? W.doorNear(me.pos.x, me.pos.z, me.pos.y, 1.7) : null;
+    const vn = canAct && !downMate && this.vehicles ? this.vehicles.nearest(me.pos, 3.0) : null;
+    const dn = canAct && !downMate && !vn ? W.doorNear(me.pos.x, me.pos.z, me.pos.y, 1.7) : null;
     let doorFirst = false;
     if (dn) { const D = W.doors[dn.id]; const ang = Math.abs(angDiff(me.yaw, Math.atan2(D.cx - me.pos.x, D.cz - me.pos.z))); doorFirst = ang < 1.1 && (!me.nearby.length || dn.d < 1.1 || ang < 0.5); }
     if (downMate && !me.action) { prompt = `[F] 길게 눌러 ${downMate.name} 부활`; if (key('KeyF')) me.action = { kind: 'revive', target: downMate.id, t: 0, dur: 8, label: `${downMate.name} 부활 중` }; }
+    else if (vn && !me.action) { const s = this.vehicles.freeSeat(vn, this.myPeer); if (s >= 0) { prompt = `[F] ${s === 0 ? '운전하기' : '탑승하기'} · ${vn.T.name}`; if (press('KeyF')) this.enterVehicle(vn, s); } else prompt = `${vn.T.name} · 빈 자리 없음`; }
     else if (doorFirst) { const D = W.doors[dn.id]; prompt = `[F] 문 ${D.target ? '닫기' : '열기'}`; if (press('KeyF')) this.toggleDoor(dn.id, me.pos.x, me.pos.z); }
     else if (me.nearby.length && canAct) {
       // pick the one closest to the view direction
@@ -588,6 +596,50 @@ export const PlayerMixin = {
     this.updateCamera(dt);
   },
 
+  // ---------- vehicles ----------
+  enterVehicle(v, s) {
+    const me = this.me; me.veh = v; me.seat = s; me.st = s === 0 ? 'drive' : 'ride'; v.mine = s === 0; if (v.mine) { v.tgt = null; v.spd = v.spd || 0; }
+    this.vehicles.occupy(v, s, this.myPeer); me.ads = false; me.adsLatch = false; me.crouch = false; me.prone = false; me.action = null; me.cook = -1; me.vel.set(0, 0, 0);
+    this.hud.toast(s === 0 ? `${v.T.name} 운전 · W/S 가속/후진 · A/D 조향 · Space 브레이크 · Shift 부스트 · F 내리기` : `${v.T.name} 탑승 · F 내리기`); this.audio.ui('click');
+  },
+  leaveVehicle(manual) {
+    const me = this.me, v = me.veh; if (!v) return;
+    if (v.mine) { v.mine = false; this.emit('vx', v.id, Math.round(v.x * 10), Math.round(v.y * 10), Math.round(v.z * 10), Math.round(v.yaw * 100), Math.round(v.fuel)); }
+    if (v.seats[me.seat] && v.seats[me.seat].id === this.myPeer) v.seats[me.seat] = null;
+    me.veh = null; this.audio.loop('engine', 0);
+    if (!manual) return;
+    const sx = (me.seat % 2 === 0 ? -1 : 1) * (v.T.wid / 2 + 0.8); const rx = Math.cos(v.yaw), rz = -Math.sin(v.yaw);
+    const p = new THREE.Vector3(v.x + rx * sx, v.y + 0.2, v.z + rz * sx); this.world.collide(p, 0.3, 1.75);
+    p.y = this.world.groundAt(p.x, p.z, p.y + 1.5, 0.25); if (p.y < -1.2 && this.world.heightAt(p.x, p.z) < -1.3) { p.y = -1.35; me.st = 'swim'; } else me.st = 'ground';
+    me.pos.copy(p); me.vel.set(0, 0, 0); me.yaw = v.yaw;
+    const sp = Math.abs(v.spd); if (sp > 8) this.takeDamage((sp - 8) * 4, 0, 'fall', 'fall');
+  },
+  updateVehicleMe(dt, fwd, side, key, press) {
+    const me = this.me, v = me.veh, inp = this.input;
+    if (v.dead) { this.leaveVehicle(true); return; }
+    if (press('KeyF') && !this.hud.anyOverlay()) { this.leaveVehicle(true); return; }
+    if (press('KeyM')) this.hud.toggleMap();
+    if (me.st === 'drive') {
+      this.vehicles.drive(v, dt, { fwd, side: -side, brake: key('Space'), boost: key('ShiftLeft') });
+      // running people over
+      const sp = Math.abs(v.spd);
+      if (sp > 6) {
+        const fx = Math.sin(v.yaw), fz = Math.cos(v.yaw); const now = performance.now();
+        for (const a of this.actors.values()) {
+          if (!a.alive || a.st === 'drive' || a.st === 'ride' || (a.team === this.myTeam && this.match.mode > 1)) continue;
+          const dx = a.pos.x - v.x, dz = a.pos.z - v.z; const along = dx * fx + dz * fz * Math.sign(v.spd), lat = Math.abs(-dx * fz + dz * fx);
+          if (Math.abs(a.pos.y - v.y) < 1.8 && along > 0 && along < v.T.len * 0.5 + 1.3 && lat < v.T.wid * 0.6 + 0.3 && now - (a.ranT || 0) > 700) {
+            a.ranT = now; const dmg = sp * 5; this.hud.hitMarker('body', false); me.dmg += dmg;
+            if (a.isBot && this.isHost) this.bots.damage(a.id, dmg, 2, 'vehicle', this.myPeer); else this.emit('h', a.id, dmg, 2, 'vehicle', this.myPeer);
+          }
+        }
+      }
+      this.audio.loop('engine', v.fuel > 0 ? 0.18 + Math.min(0.25, sp / 80) : 0, 34 + sp * 3.2);
+    }
+    this.vehicles.occupy(v, me.seat, this.myPeer);
+    this.vehicles.seatPos(v, me.seat, me.pos); me.vel.set(0, 0, 0); me.hspeed = Math.abs(v.spd);
+    this.hud.vehicleInfo && this.hud.vehicleInfo(v);
+  },
   tryMantle() {
     const me = this.me, W = this.world;
     const fx = Math.sin(me.yaw), fz = Math.cos(me.yaw);
@@ -736,7 +788,7 @@ export const PlayerMixin = {
       cam.lookAt(P.x, P.y + 2, P.z);
       showSelf = false;
     } else {
-      const eyeT = me.st === 'down' ? 0.55 : me.st === 'swim' ? 1.45 : me.prone ? 0.36 : me.crouch ? 1.15 : 1.62;
+      const eyeT = me.st === 'drive' || me.st === 'ride' ? 1.25 : me.st === 'down' ? 0.55 : me.st === 'swim' ? 1.45 : me.prone ? 0.36 : me.crouch ? 1.15 : 1.62;
       C.eye = me.st === 'ground' ? damp(C.eye, eyeT, 10, dt) : eyeT;
       const pivot = _o.set(me.pos.x, me.pos.y + C.eye, me.pos.z);
       const right = _r.set(-Math.cos(yaw), 0, Math.sin(yaw));
@@ -750,8 +802,8 @@ export const PlayerMixin = {
         C.dist = 0.5;
       } else {
         this.curZoom = 1;
-        const far = me.st === 'fall' || me.st === 'chute';
-        const backT = far ? 6.5 : me.prone ? 2.3 : 2.7, sideT = far ? 0 : me.prone ? 0.45 : 0.58, up = far ? 1.2 : 0.16;
+        const inVeh = me.st === 'drive' || me.st === 'ride'; const far = me.st === 'fall' || me.st === 'chute' || inVeh;
+        const backT = inVeh ? 7.4 : far ? 6.5 : me.prone ? 2.3 : 2.7, sideT = far ? 0 : me.prone ? 0.45 : 0.58, up = inVeh ? 1.7 : far ? 1.2 : 0.16;
         C.side = damp(C.side, sideT, 8, dt);
         const want = _t.copy(pivot).addScaledVector(right, C.side).addScaledVector(fwd, -backT); want.y += up;
         const dx = want.x - pivot.x, dy = want.y - pivot.y, dz = want.z - pivot.z; const L = Math.hypot(dx, dy, dz);
@@ -775,14 +827,15 @@ export const PlayerMixin = {
     this.ensureMyChar();
     const ch = this.me.charObj;
     ch.group.visible = showSelf && me.st !== 'plane';
-    ch.group.position.copy(me.pos); ch.group.rotation.y = me.yaw;
+    ch.group.position.copy(me.pos); ch.group.rotation.y = me.veh ? me.veh.yaw : me.yaw; if (me.veh) ch.group.position.y -= 0.45;
     const back = me.slots.find((w, i) => w && i !== me.held && i < 2);
     ch.setGun(held ? held.id : me.held === 4 ? me.melee : null, held ? { ...held.att, k: me.gunSkin } : null); ch.setBack(back ? back.id : null);
     ch.setGear(me.helm ? ITEMS[me.helm.type].lvl : 0, me.vest ? ITEMS[me.vest.type].lvl : 0, me.bag ? ITEMS[me.bag].lvl : 0);
     me.punchAnim = Math.max(0, (me.punchAnim || 0) - dt * 4);
     const lv = this.localVel(me.vel, me.yaw);
     const reload = me.action && me.action.kind === 'reload' ? me.action.t / me.action.dur : -1;
-    if (ch.group.visible || me.st === 'dead') ch.animate(dt, { st: me.st, speed: me.st === 'fall' || me.st === 'chute' ? 0 : me.hspeed, vx: lv[0], vz: lv[1], crouch: me.crouch || !!me.mantle, prone: me.prone, sprint: me.sprinting, pitch: me.pitch, armed: !!held && me.st === 'ground' && !me.mantle, punch: me.punchAnim, lean: me.lean, ads: me.ads, reload });
+    if (me.veh) ch.animate(dt, { st: 'ground', speed: 0, vx: 0, vz: 0, crouch: true, prone: false, sprint: false, pitch: 0, armed: false, ads: false, reload: -1 });
+    else if (ch.group.visible || me.st === 'dead') ch.animate(dt, { st: me.st, speed: me.st === 'fall' || me.st === 'chute' ? 0 : me.hspeed, vx: lv[0], vz: lv[1], crouch: me.crouch || !!me.mantle, prone: me.prone, sprint: me.sprinting, pitch: me.pitch, armed: !!held && me.st === 'ground' && !me.mantle, punch: me.punchAnim, lean: me.lean, ads: me.ads, reload });
     this.updateViewModel(dt, held, st);
     this.throwArc();
     this.audio.setListener(cam.position.x, cam.position.y, cam.position.z, yaw);

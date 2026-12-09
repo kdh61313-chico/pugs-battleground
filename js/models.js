@@ -585,6 +585,7 @@ export function itemModel(type) {
         else if (type === 'stun') { P.add(CYL(0.035, 0.035, 0.13, 12), it.color, 0, 0.065, 0); for (const y of [0.03, 0.065, 0.1]) P.add(CYL(0.037, 0.037, 0.012, 12), 0x22262a, 0, y, 0); P.add(CYL(0.016, 0.016, 0.03, 8), 0x888888, 0, 0.14, 0); }
         else { P.add(CYL(0.04, 0.04, 0.15, 14), it.color, 0, 0.075, 0); P.add(CYL(0.041, 0.041, 0.03, 14), 0xd8d8d0, 0, 0.1, 0); }
       } else if (it.kind === 'melee') { meleeParts(P, type); }
+      else if (it.kind === 'fuel') { P.add(RB(0.3, 0.38, 0.16, 0.03), it.color, 0, 0.19, 0); P.add(CYL(0.03, 0.03, 0.08, 8), 0x222222, 0.1, 0.42, 0, 0, 0, 0.5); P.add(BOX(0.18, 0.04, 0.05), 0x222222, -0.04, 0.4, 0); }
       else if (it.kind === 'belt') { P.add(new THREE.TorusGeometry(0.17, 0.025, 4, 20), it.color, 0, 0.03, 0, Math.PI / 2, 0, 0, 1, 1, 0.5); for (const a of [0.6, 1.4, 2.2]) P.add(RB(0.07, 0.08, 0.05, 0.01), 0x4a3c28, Math.sin(a) * 0.17, 0.05, Math.cos(a) * 0.17); }
     }
     if (!P.list.length) P.add(BOX(0.2, 0.2, 0.2), 0xff00ff, 0, 0.1, 0);

@@ -5,7 +5,7 @@ import { SKINS_BY_ID } from './skins.js';
 import { PLAYER_COLORS } from './data.js';
 import { lerp, angDiff } from './util.js';
 
-export const ST = ['plane', 'fall', 'chute', 'ground', 'down', 'dead', 'swim', 'spec'];
+export const ST = ['plane', 'fall', 'chute', 'ground', 'down', 'dead', 'swim', 'spec', 'drive', 'ride'];
 export const STI = Object.fromEntries(ST.map((s, i) => [s, i]));
 export const WIDS = ['kv47', 'm5c', 'sable', 'ranger', 'hawk', 'longbow', 'wraith', 'stinger', 'vex', 'breacher', 'hailstorm', 'p9'];
 
