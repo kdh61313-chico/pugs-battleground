@@ -139,6 +139,25 @@ select.field{padding:9px 10px}
 .qi b{display:block;font-family:Rajdhani;font-size:16px;color:#fff}
 .qi.none{opacity:.3}
 #cross{position:absolute;left:50%;top:50%;width:0;height:0}
+.btn.gold{background:linear-gradient(180deg,#f2c14e,#d8962a);color:#1a1408;border-color:#f2c14e;font-weight:700}
+.rcoins{font-size:18px;font-weight:700;color:#f2c14e;margin:-6px 0 14px;min-height:22px}
+#locker{background:rgba(5,8,12,.93);z-index:40}#locker .box.lk{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(980px,94vw);max-height:92vh;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:20px 24px;box-sizing:border-box}
+.lkHead{display:flex;align-items:center;gap:14px}.lkHead h2{margin:0;flex:1}
+.coins{font-size:16px;color:#f2c14e}.coins i{display:inline-block;width:14px;height:14px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#ffe38a,#d8962a);margin-right:6px;vertical-align:-2px}
+.lkTabs{display:flex;gap:6px;margin:14px 0}.lkTabs button{flex:1;padding:9px;border-radius:6px;border:1px solid var(--line);background:rgba(255,255,255,.04);color:var(--dim);font:inherit;cursor:pointer}.lkTabs button.on{background:rgba(242,193,78,.14);color:#fff;border-color:#f2c14e}
+.crates{display:flex;gap:14px}.crate{flex:1;border:1px solid var(--line);border-radius:8px;padding:14px;display:flex;flex-direction:column;gap:6px;align-items:center;text-align:center}.crate span{font-size:12px;color:var(--dim)}
+.cimg{width:120px;height:80px;border-radius:6px;background:linear-gradient(180deg,#6a5a3a,#3a3020);box-shadow:inset 0 -14px 0 rgba(0,0,0,.25),inset 0 0 0 3px #2a2418}.cimg.premium{background:linear-gradient(180deg,#3a5aa8,#1e3070);box-shadow:inset 0 -14px 0 rgba(0,0,0,.25),inset 0 0 0 3px #f2c14e}
+#reelWrap{position:relative;height:120px;overflow:hidden;margin:16px 0 8px;border:1px solid var(--line);border-radius:8px;background:rgba(0,0,0,.35)}#reel{display:flex;position:absolute;left:0;top:10px;will-change:transform}
+.rt{width:104px;margin:0 4px;height:98px;border-radius:6px;background:rgba(255,255,255,.05);border-bottom:4px solid var(--rc);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font-size:11px;text-align:center;padding:4px;box-sizing:border-box}.rt i,.wit i,.rv i{width:40px;height:40px;border-radius:50%;display:block;box-shadow:0 0 0 2px rgba(255,255,255,.15)}
+.reelMark{position:absolute;left:50%;top:0;bottom:0;width:2px;background:#f2c14e;box-shadow:0 0 8px #f2c14e}
+.rv{display:flex;align-items:center;gap:14px;padding:14px;border-radius:8px;border:1px solid var(--rc);background:linear-gradient(90deg,color-mix(in srgb,var(--rc) 22%,transparent),transparent);animation:rvIn .5s}.rv div{flex:1;display:flex;flex-direction:column}.rv b{font-size:20px}.rv em{font-style:normal;color:var(--dim);font-size:12px}.rv i{width:56px;height:56px}
+@keyframes rvIn{from{transform:scale(.8);opacity:0}to{transform:none;opacity:1}}
+.odds{font-size:12px;color:var(--dim);margin-top:10px}
+.ward{display:flex;gap:16px}.prev{width:300px;flex:none;text-align:center}.prev img{width:300px;height:420px;border-radius:8px;background:radial-gradient(ellipse at 50% 70%,rgba(255,255,255,.08),transparent 70%)}
+.wlist{flex:1;min-width:0}.wlist h4{margin:10px 0 6px}.wgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px}
+.wit{border:1px solid var(--line);border-bottom:3px solid var(--rc);border-radius:6px;padding:8px;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12px;cursor:pointer;text-align:center}.wit span{color:var(--dim);font-size:11px}.wit.on{background:rgba(242,193,78,.14);border-color:#f2c14e}
+.lkStats{display:grid!important;grid-template-columns:repeat(3,1fr);gap:10px}.hist div{display:grid;grid-template-columns:60px 1fr 100px 90px;gap:8px;padding:6px 8px;border-bottom:1px solid var(--line);font-size:13px}.hist div.won b{color:#f2c14e}
+body.touch .ward{flex-direction:column}body.touch .prev,body.touch .prev img{width:100%;height:auto;max-height:40vh;object-fit:contain}
 #sndRing{position:absolute;left:50%;top:50%;width:0;height:0;pointer-events:none}
 #sndRing .sp{position:absolute;left:-26px;top:-130px;width:52px;height:20px;transform-origin:26px 130px;border-top:4px solid rgba(255,255,255,.85);border-radius:50% 50% 0 0/100% 100% 0 0;filter:drop-shadow(0 0 2px #000);transition:opacity .25s}
 #sndRing .sp.shot{border-top-color:#ff5a4a;border-top-width:5px}
@@ -322,7 +341,8 @@ body.touch .menuFoot{display:none}
         <select id="pSpeed" class="field"><option value="0.6">빠른 경기</option><option value="1" selected>일반</option></select>
       </div>
       <button class="btn" id="bPractice" style="width:100%;margin-top:8px">연습 시작</button>
-      <div class="row" style="margin-top:12px;justify-content:space-between"><button class="btn" id="bHelp" style="flex:1">조작법</button><button class="btn" id="bSettings" style="flex:1">설정</button><button class="btn" id="bFull" style="flex:1">전체화면</button></div>
+      <div class="row" style="margin-top:12px;justify-content:space-between"><button class="btn gold" id="bLocker" style="flex:1">상자 열기</button><button class="btn" id="bWard" style="flex:1">옷장</button><button class="btn" id="bStats" style="flex:1">전적</button></div>
+      <div class="row" style="margin-top:8px;justify-content:space-between"><button class="btn" id="bHelp" style="flex:1">조작법</button><button class="btn" id="bSettings" style="flex:1">설정</button><button class="btn" id="bFull" style="flex:1">전체화면</button></div>
     </div>
   </div>
   <div class="menuFoot">LAST CIRCLE · 오리지널 브라우저 배틀로얄<br><span id="footHint">마우스 + 키보드 · 모바일 터치 지원</span></div>
@@ -398,6 +418,7 @@ body.touch .menuFoot{display:none}
 </div>
 <div id="map" class="ov"><canvas id="bigmap" width="1600" height="1600"></canvas><div id="mapHelp">휠·두 손가락: 확대/축소 · 드래그: 이동 · 우클릭·두 번 탭: 마커 (팀원 공유) · M / ESC 닫기</div></div>
 <div id="result" class="ov"><div class="res"><div class="rk num">#<b id="rRank">1</b></div><h1 id="rTitle">-</h1><div class="hint" id="rSub" style="margin:-10px 0 18px"></div>
+  <div class="rcoins" id="rCoins"></div>
   <div class="stats"><div class="stat"><b id="rK" class="num">0</b><span>처치</span></div><div class="stat"><b id="rD" class="num">0</b><span>피해량</span></div><div class="stat"><b id="rT" class="num">0:00</b><span>생존 시간</span></div></div>
   <div class="row" style="justify-content:center"><button class="btn" id="bSpec">관전하기</button><button class="btn pri" id="bLobby">로비로</button></div></div></div>
 <div id="pause" class="ov"><div class="box">

@@ -5,6 +5,7 @@ import { Character, weaponModel } from './models.js';
 import { planePos } from './match.js';
 import { clamp, lerp, damp, dampAngle, angDiff } from './util.js';
 import { PLAYER_COLORS } from './data.js';
+import { outfitCode, parseOutfit, SKINS_BY_ID } from './skins.js';
 
 const G = 20;
 const _f = new THREE.Vector3(), _r = new THREE.Vector3(), _d = new THREE.Vector3(), _o = new THREE.Vector3(), _t = new THREE.Vector3(), _q = new THREE.Vector3();
@@ -776,7 +777,7 @@ export const PlayerMixin = {
     ch.group.visible = showSelf && me.st !== 'plane';
     ch.group.position.copy(me.pos); ch.group.rotation.y = me.yaw;
     const back = me.slots.find((w, i) => w && i !== me.held && i < 2);
-    ch.setGun(held ? held.id : null, held ? held.att : null); ch.setBack(back ? back.id : null);
+    ch.setGun(held ? held.id : me.held === 4 ? me.melee : null, held ? { ...held.att, k: me.gunSkin } : null); ch.setBack(back ? back.id : null);
     ch.setGear(me.helm ? ITEMS[me.helm.type].lvl : 0, me.vest ? ITEMS[me.vest.type].lvl : 0, me.bag ? ITEMS[me.bag].lvl : 0);
     me.punchAnim = Math.max(0, (me.punchAnim || 0) - dt * 4);
     const lv = this.localVel(me.vel, me.yaw);
@@ -789,16 +790,19 @@ export const PlayerMixin = {
   localVel(v, yaw) { const c = Math.cos(yaw), sn = Math.sin(yaw); return [v.x * c - v.z * sn, v.x * sn + v.z * c]; },
   ensureMyChar() {
     const S = this.settings;
-    if (!this.me.charObj || this.me.charColor !== S.color) {
+    const oc = this.profile ? outfitCode(this.profile) : '';
+    if (!this.me.charObj || this.me.charColor !== S.color || this.me.charOutfit !== oc) {
       if (this.me.charObj) this.scene.remove(this.me.charObj.group);
-      this.me.charObj = new Character({ shirt: PLAYER_COLORS[S.color % PLAYER_COLORS.length], skin: S.color % 5, hair: S.color % 4 });
-      this.me.charColor = S.color; this.scene.add(this.me.charObj.group);
+      const o = parseOutfit(oc), top = SKINS_BY_ID[o.top], pants = SKINS_BY_ID[o.pants];
+      this.me.charObj = new Character({ shirt: top ? top.color : PLAYER_COLORS[S.color % PLAYER_COLORS.length], pants: pants ? pants.color : undefined, skin: S.color % 5, hair: S.color % 4 });
+      this.me.charObj.setHat(o.hat); this.me.gunSkin = o.gun || null;
+      this.me.charColor = S.color; this.me.charOutfit = oc; this.scene.add(this.me.charObj.group);
     }
   },
   buildViewModel(held) {
     const vm = this.vm;
     vm.clear();
-    const gun = weaponModel(held.id, held.att); gun.rotation.y = Math.PI;
+    const gun = weaponModel(held.id, { ...held.att, k: this.me.gunSkin }); gun.rotation.y = Math.PI;
     const pivot = new THREE.Group(); pivot.add(gun); vm.add(pivot);
     const ud = gun.userData;
     const sleeve = new THREE.MeshStandardMaterial({ color: PLAYER_COLORS[this.settings.color % PLAYER_COLORS.length], roughness: 0.85 });
@@ -824,7 +828,7 @@ export const PlayerMixin = {
     const show = held && (me.ads || me.fpp) && me.st === 'ground' && !this.scopeView && !me.mantle;
     this.vm.visible = !!show;
     if (!show) return;
-    const id = held.id + '|' + [held.att.s, held.att.m, held.att.g, held.att.x].join(',') + '|' + this.settings.color;
+    const id = held.id + '|' + [held.att.s, held.att.m, held.att.g, held.att.x].join(',') + '|' + this.settings.color + '|' + me.gunSkin;
     if (this.vmId !== id) { this.buildViewModel(held); this.vmId = id; }
     const ud = this.vmUD; const k = me.adsK;
     this.vmBobT = (this.vmBobT || 0) + dt * (me.hspeed > 0.5 ? 2 + me.hspeed * 1.3 : 1.2);

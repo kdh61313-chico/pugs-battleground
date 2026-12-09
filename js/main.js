@@ -13,6 +13,8 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { loadProfile } from './skins.js';
+import { Locker } from './locker.js';
 
 // ---------- settings ----------
 const DEF = { name: '생존자' + Math.floor(Math.random() * 900 + 100), color: Math.floor(Math.random() * PLAYER_COLORS.length), sens: 1, adsSens: 0.8, fov: 78, vol: 0.7, quality: 'med', invertY: false };
@@ -108,7 +110,12 @@ let realNet = new Net();
 const app = {};
 const game = new Game({ renderer, scene, camera, world, audio, fx, hud: null, settings, net: realNet });
 game.app = app; game.saveSettings = saveSettings; game.realNet = realNet;
+game.profile = loadProfile();
 const hud = new Hud(game); game.hud = hud;
+const locker = new Locker(game); game.locker = locker;
+document.getElementById('bLocker').onclick = () => locker.open('crate');
+document.getElementById('bWard').onclick = () => locker.open('ward');
+document.getElementById('bStats').onclick = () => locker.open('stats');
 hud.touchMode = TOUCH;
 if (!game.input) game.input = {};
 Object.assign(game.input, { down: new Set(), pressed: new Set(), mouseL: false, mouseR: false, mouseLPressed: false, dx: 0, dy: 0, wheel: 0, joy: { x: 0, y: 0, active: false } });

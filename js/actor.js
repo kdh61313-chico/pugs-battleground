@@ -1,6 +1,7 @@
 // ===== LAST CIRCLE · actors (remote players & bots) + hitboxes =====
 import * as THREE from 'three';
 import { Character } from './models.js';
+import { SKINS_BY_ID } from './skins.js';
 import { PLAYER_COLORS } from './data.js';
 import { lerp, angDiff } from './util.js';
 
@@ -9,11 +10,17 @@ export const STI = Object.fromEntries(ST.map((s, i) => [s, i]));
 export const WIDS = ['kv47', 'm5c', 'sable', 'ranger', 'hawk', 'longbow', 'wraith', 'stinger', 'vex', 'breacher', 'hailstorm', 'p9'];
 
 export class Actor {
+  applyOutfit(o) {
+    const top = SKINS_BY_ID[o.top], pants = SKINS_BY_ID[o.pants];
+    this.char.recolor(top ? top.color : PLAYER_COLORS[this.colorIdx % PLAYER_COLORS.length], pants ? pants.color : 0x56604a);
+    this.char.setHat(o.hat || ''); this.gunSkin = o.gun || '';
+  }
   constructor(id, opts) {
     this.id = id; this.isBot = !!opts.isBot; this.name = opts.name || '???'; this.team = opts.team || id;
     this.colorIdx = opts.colorIdx || 0;
     const shirt = PLAYER_COLORS[this.colorIdx % PLAYER_COLORS.length];
     this.char = new Character({ shirt, pants: opts.pants ?? 0x56604a, skin: opts.skin ?? 0, hair: opts.hair ?? 0 });
+    this.gunSkin = ''; if (opts.outfit) this.applyOutfit(opts.outfit);
     this.snaps = [];
     this.pos = new THREE.Vector3(); this.yaw = 0; this.pitch = 0;
     this.st = 'plane'; this.flags = 0; this.speed = 0; this.w = null; this.wb = null;

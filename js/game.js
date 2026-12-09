@@ -9,6 +9,7 @@ import { LocalNet } from './net.js';
 import { glintMaterial } from './effects.js';
 import { PlayerMixin, newMe } from './player.js';
 import { BotManager } from './bots.js';
+import { outfitCode, parseOutfit, randomOutfit } from './skins.js';
 
 const SEND_DT = 1 / 15, LOBBY_SEND_DT = 0.4;
 const INTERP = 140; // ms
@@ -175,7 +176,8 @@ export class Game {
     a.flags = s.a | 0; a.speed = (s.sp | 0) / 10; a.w = WEAPONS[s.w] ? s.w : null; a.mw = ITEMS[s.w] && ITEMS[s.w].kind === 'melee' ? s.w : null; a.wb = WEAPONS[s.wb] ? s.wb : null;
     a.hp = +s.hp || 0; a.kh = +s.kh || 0; a.gear = Array.isArray(s.g3) ? s.g3.map((x) => x | 0) : [0, 0, 0]; a.kills = s.kl | 0;
     a.mk = Array.isArray(s.mk) ? s.mk : null;
-    if (typeof s.wa === 'string' && s.wa.length < 60) { const q = s.wa.split(','); a.att = { s: q[0] || null, m: q[1] || null, g: q[2] || null, x: q[3] || null }; } else a.att = null;
+    if (typeof s.sk === 'string' && s.sk !== a.skCode && s.sk.length < 80) { a.skCode = s.sk; a.applyOutfit(parseOutfit(s.sk)); }
+    if (typeof s.wa === 'string' && s.wa.length < 60) { const q = s.wa.split(','); a.att = { s: q[0] || null, m: q[1] || null, g: q[2] || null, x: q[3] || null, k: a.gunSkin || null }; } else a.att = a.gunSkin ? { k: a.gunSkin } : null;
     if ((a.flags & 32) && !a.reloadT) a.reloadT = 0.001; else if (!(a.flags & 32)) a.reloadT = 0;
     const sq = s.sq | 0;
     if (a.sq >= 0 && sq > a.sq) a.pendingShots = Math.min(6, a.pendingShots + (sq - a.sq));
@@ -188,7 +190,7 @@ export class Game {
       const e = b[i]; if (!Array.isArray(e)) continue;
       const id = 'b' + i;
       let a = this.actors.get(id);
-      if (!a) { a = new Actor(id, { isBot: true, name: botName(this.match.seed, i), team: id, colorIdx: (i * 3 + 1) % 8, skin: i % 5, hair: i % 4, pants: [0x56604a, 0x6a5c44, 0x4e5a68][i % 3] }); this.addActor(a); }
+      if (!a) { a = new Actor(id, { isBot: true, name: botName(this.match.seed, i), team: id, colorIdx: (i * 3 + 1) % 8, skin: i % 5, hair: i % 4, pants: [0x56604a, 0x6a5c44, 0x4e5a68][i % 3], outfit: randomOutfit(mulberry32((this.match.seed | 0) + i * 977)) }); this.addActor(a); }
       a.pushSnap({ t: now, x: e[0] / 10, y: e[1] / 10, z: e[2] / 10, yaw: e[3] / 100, pitch: e[4] / 100, st: ST[e[5]] || 'ground' });
       a.hp = e[6]; a.w = WIDS[e[7] - 1] || null; const sq = e[8] | 0;
       if (a.sq >= 0 && sq > a.sq) a.pendingShots = Math.min(6, a.pendingShots + (sq - a.sq));
@@ -254,7 +256,7 @@ export class Game {
   // build & send my presence
   buildPresence() {
     const S = this.settings, me = this.me;
-    const P = { v: GAME_VER, n: S.name, k: S.color, tm: this.myTeamNum, cr: this.creator ? 1 : 0, jt: this.joinTime, rd: this.ready ? 1 : 0 };
+    const P = { v: GAME_VER, n: S.name, k: S.color, tm: this.myTeamNum, cr: this.creator ? 1 : 0, jt: this.joinTime, rd: this.ready ? 1 : 0, sk: this.profile ? outfitCode(this.profile) : '' };
     if (this.match) {
       P.gid = this.match.id; P.s = STI[me.st] ?? 3;
       P.p = [Math.round(me.pos.x * 10), Math.round(me.pos.y * 10), Math.round(me.pos.z * 10)];

@@ -1,4 +1,5 @@
 // ===== LAST CIRCLE · bot AI (simulated by the room host only) =====
+import { randomOutfit } from './skins.js';
 import * as THREE from 'three';
 import { WEAPONS, botName, ITEMS } from './data.js';
 import { Actor, STI, WIDS } from './actor.js';
@@ -19,7 +20,7 @@ export class BotManager {
     const diff = game.match.df; // 0 easy 1 normal 2 hard
     for (let i = 0; i < n; i++) {
       const id = 'b' + i;
-      const a = new Actor(id, { isBot: true, name: botName(seed, i), team: id, colorIdx: (i * 3 + 1) % 8, skin: i % 5, hair: i % 4, pants: [0x56604a, 0x6a5c44, 0x4e5a68][i % 3] });
+      const a = new Actor(id, { isBot: true, name: botName(seed, i), team: id, colorIdx: (i * 3 + 1) % 8, skin: i % 5, hair: i % 4, pants: [0x56604a, 0x6a5c44, 0x4e5a68][i % 3], outfit: randomOutfit(mulberry32((seed | 0) + i * 977)) });
       a.st = 'plane'; a.hp = 100; a.sq = 0;
       let jt = rand(rng, 3, P.dur - 3);
       for (let k = 0; k < 30; k++) { const pp = planePos(P, jt); if (game.world.heightAt(pp[0], pp[2]) > 3) break; jt = rand(rng, 3, P.dur - 3); }

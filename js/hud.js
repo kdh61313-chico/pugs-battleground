@@ -4,6 +4,7 @@ import { WEAPONS, AMMO, ATTACH, ITEMS, itemInfo, itemWeight, PLAYER_COLORS, TEAM
 import { fmtTime, escapeHtml, clamp } from './util.js';
 import { planePos } from './match.js';
 import { IconMaker } from './icons.js';
+import { recordMatch } from './skins.js';
 
 const $ = (id) => document.getElementById(id);
 const hex = (n) => '#' + n.toString(16).padStart(6, '0');
@@ -237,6 +238,14 @@ export class Hud {
     if (g.offline) { bl.textContent = '메뉴로'; bl.disabled = false; }
     else if (g.isHost) { bl.textContent = ended ? '로비로 (전원)' : '경기 끝나면 로비로'; bl.disabled = !ended; }
     else { bl.textContent = ended ? '방장이 로비로 이동하면 자동 이동' : '경기 종료까지 관전'; bl.disabled = true; }
+    // coins & career (once per match)
+    const mid = g.match && g.match.id;
+    if (g.profile && mid && this.rewardedMatch !== mid && !g.spectatorOnly) {
+      this.rewardedMatch = mid;
+      const total = g.match.total || (g.actors ? g.actors.size + 1 : 25);
+      this.lastCoins = recordMatch(g.profile, { won: !!r.won, rank: r.rank || total, kills: r.kills || 0, dmg: r.dmg || 0, time: r.time || 0 }, total);
+    }
+    $('rCoins').textContent = this.rewardedMatch === mid && this.lastCoins ? `+${this.lastCoins} 코인 획득 · 보유 ${g.profile.coins.toLocaleString()}` : '';
     $('result').classList.add('on'); this.releaseLock();
     this.resultShown = true;
   }

@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { WEAPONS, ITEMS, AMMO, ATTACH } from './data.js';
+import { SKINS_BY_ID } from './skins.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3(), _v4 = new THREE.Vector3();
@@ -109,6 +110,19 @@ const HAIRS = [0x2a1e16, 0x4a3020, 0x141414, 0x7a5a32, 0x5a3a2a];
 
 // ---------- gear (separate rigid meshes on bones) ----------
 const gearCache = {};
+const hatCache = {};
+function hatGeo(id) {
+  if (hatCache[id]) return hatCache[id];
+  const P = new Parts(); const c = SKINS_BY_ID[id].color;
+  if (id === 'h_beanie') { P.add(SPH(0.125, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), c, 0, 0.1, 0.0, 0, 0, 0, 1, 1.05, 1.05); P.add(CYL(0.127, 0.127, 0.04, 14), c, 0, 0.1, 0); }
+  else if (id === 'h_cap') { P.add(SPH(0.122, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), c, 0, 0.11, 0); P.add(CYL(0.11, 0.11, 0.012, 14, false), c, 0, 0.115, 0.1, 0, 0, 0, 0.9, 1, 1.1); }
+  else if (id === 'h_bandana') { P.add(SPH(0.122, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), c, 0, 0.1, 0); P.add(BOX(0.04, 0.05, 0.1), c, 0, 0.1, -0.15, 0.4); }
+  else if (id === 'h_beret') { P.add(CYL(0.14, 0.12, 0.05, 16), c, 0.02, 0.2, 0, 0, 0, 0.25); }
+  else if (id === 'h_cowboy') { P.add(CYL(0.24, 0.24, 0.015, 18), c, 0, 0.16, 0); P.add(CYL(0.1, 0.125, 0.13, 14), c, 0, 0.23, 0); }
+  else if (id === 'h_cat') { P.add(CYL(0.125, 0.125, 0.025, 14), 0x2a2a2a, 0, 0.15, 0); for (const s of [1, -1]) { P.add(CYL(0.0, 0.05, 0.08, 4), c, 0.08 * s, 0.22, 0, 0, 0, -0.3 * s); P.add(CYL(0.0, 0.03, 0.05, 4), 0xff9ab0, 0.08 * s, 0.215, 0.012, 0, 0, -0.3 * s); } }
+  else if (id === 'h_crown') { P.add(CYL(0.12, 0.115, 0.05, 16, true), c, 0, 0.19, 0); for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; P.add(CYL(0.0, 0.025, 0.06, 4), c, Math.sin(a) * 0.115, 0.24, Math.cos(a) * 0.115); P.add(SPH(0.012, 6, 4), 0xd8283a, Math.sin(a) * 0.12, 0.2, Math.cos(a) * 0.12); } }
+  hatCache[id] = P.build().geo; return hatCache[id];
+}
 function gearGeo(key) {
   if (gearCache[key]) return gearCache[key];
   const P = new Parts();
@@ -193,8 +207,20 @@ export class Character {
     this.tq = {}; for (const b of BONES) this.tq[b] = new THREE.Quaternion();
     this.rootY = 0; this.rootPitch = 0;
   }
+  // cosmetics
+  recolor(shirt, pants) {
+    if (shirt != null) { this.col[1].setHex(shirt); this.col[8].setHex(shirt).multiplyScalar(0.65); }
+    if (pants != null) this.col[2].setHex(pants);
+    const a = this.geo.attributes.color; for (let i = 0; i < this.slot.length; i++) { const c = this.col[this.slot[i]]; a.setXYZ(i, c.r, c.g, c.b); } a.needsUpdate = true;
+  }
+  setHat(id) {
+    if (id === this.hatId) return; this.hatId = id;
+    if (this.hat) { this.hat.removeFromParent(); this.hat = null; }
+    if (!id || !SKINS_BY_ID[id]) return;
+    this.hat = new THREE.Mesh(hatGeo(id), gearMat); this.hat.castShadow = true; this.bones.head.add(this.hat); this.hat.visible = !(this.gear[0] > 0);
+  }
   setGear(h, v, b) {
-    if (h !== this.gear[0]) { this.helmet.visible = h > 0; if (h > 0) this.helmet.geometry = gearGeo('helm' + h); }
+    if (h !== this.gear[0]) { this.helmet.visible = h > 0; if (h > 0) this.helmet.geometry = gearGeo('helm' + h); if (this.hat) this.hat.visible = !(h > 0); }
     if (v !== this.gear[1]) { this.vest.visible = v > 0; if (v > 0) this.vest.geometry = gearGeo('vest' + v); }
     if (b !== this.gear[2]) { this.bag.visible = b > 0; if (b > 0) this.bag.geometry = gearGeo('bag' + b); }
     this.gear = [h, v, b];
@@ -363,7 +389,7 @@ export class Character {
   }
   dispose() { this.geo.dispose(); this.mat.dispose(); }
 }
-function attKey(att) { return att ? [att.s, att.m, att.g, att.x].map((x) => x || '').join(',') : ''; }
+function attKey(att) { return att ? [att.s, att.m, att.g, att.x, att.k].map((x) => x || '').join(',') : ''; }
 
 // ---------- weapons (origin = right-hand grip, barrel along +Z) ----------
 const wCache = {};
@@ -391,7 +417,7 @@ export function weaponModel(id, att) {
 const weaponMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.45 });
 function buildWeapon(id, att) {
   const w = WEAPONS[id]; const P = new Parts();
-  const BLK = 0x1c1d20, MET = 0x3b3d42, GRP = 0x262420, body = new THREE.Color(w.color);
+  const BLK = 0x1c1d20, MET = 0x3b3d42, GRP = 0x262420, body = new THREE.Color(att.k && SKINS_BY_ID[att.k] ? SKINS_BY_ID[att.k].color : w.color);
   const wood = w.color;
   const cat = w.cat;
   const ud = { grip: V(0, 0, 0), fore: V(0, -0.01, 0.25), mag: V(0, -0.08, 0.1), muzzle: V(0, 0.04, 0.6), sightY: 0.085, sightZ: 0.05, pistol: cat === 'PST', len: 0.8 };
