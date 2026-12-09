@@ -490,6 +490,7 @@ export class Hud {
       ctx.save(); ctx.beginPath(); ctx.rect(0, 0, size, size); ctx.arc(X(zn.bc[0]), Z(zn.bc[1]), Math.max(0, zn.br * k), 0, Math.PI * 2, true); ctx.fillStyle = 'rgba(40,80,230,0.32)'; ctx.fill('evenodd'); ctx.restore();
       ctx.strokeStyle = 'rgba(90,150,255,0.95)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(X(zn.bc[0]), Z(zn.bc[1]), Math.max(0, zn.br * k), 0, Math.PI * 2); ctx.stroke();
       if (zn.wc) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(X(zn.wc[0]), Z(zn.wc[1]), Math.max(1, zn.wr * k), 0, Math.PI * 2); ctx.stroke(); }
+      { const R = g.activeRedZone && g.activeRedZone(); if (R) { ctx.fillStyle = 'rgba(230,40,40,0.28)'; ctx.strokeStyle = 'rgba(255,60,60,0.95)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(X(R.x), Z(R.z), R.r * k, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); } }
       if (zn.wc && (me.st !== 'dead' && me.st !== 'spec')) { // run line
         const dx = me.pos.x - zn.wc[0], dz = me.pos.z - zn.wc[1], d = Math.hypot(dx, dz);
         if (d > zn.wr) { ctx.setLineDash([6, 6]); ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(X(me.pos.x), Z(me.pos.z)); ctx.lineTo(X(zn.wc[0] + dx / d * zn.wr), Z(zn.wc[1] + dz / d * zn.wr)); ctx.stroke(); ctx.setLineDash([]); }
@@ -581,6 +582,7 @@ export class Hud {
     const zn = m.zoneNow;
     if (zn) {
       const zi = $('zoneInfo'); zi.classList.toggle('shr', zn.shrinking);
+      { const R = g.activeRedZone && g.activeRedZone(); const rz = $('redWarn') || (() => { const e = document.createElement('div'); e.id = 'redWarn'; $('hud').appendChild(e); return e; })(); if (R) { const t = R.t0 + R.warn - m.t; const inside = Math.hypot(me.pos.x - R.x, me.pos.z - R.z) < R.r; rz.style.display = 'block'; rz.textContent = (t > 0 ? `레드존 폭격까지 ${Math.ceil(t)}초` : '레드존 폭격 중') + (inside ? ' · 구역 안에 있습니다! 실내로 피하세요' : ''); rz.classList.toggle('in', inside); } else rz.style.display = 'none'; }
       $('zoneLbl').textContent = zn.pre ? '자기장 공개까지' : zn.final ? '최종 자기장' : zn.shrinking ? '자기장 축소 중' : '자기장 축소까지';
       $('zoneT').textContent = fmtTime(zn.timeTo);
       const ph = m.zones[Math.max(0, zn.phase - 1)];

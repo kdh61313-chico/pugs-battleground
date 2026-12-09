@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { GAME_VER, WEAPONS, AMMO, ATTACH, ITEMS, itemInfo, botName, PLAYER_COLORS } from './data.js';
 import { Actor, ST, STI, WIDS } from './actor.js';
-import { makePlane, planePos, makeZones, zoneAt, makeLoot, makeCare } from './match.js';
+import { makePlane, planePos, makeZones, zoneAt, makeLoot, makeCare, makeRedZones } from './match.js';
 import { itemModel, crateModel, careChuteModel, planeModel, weaponModel } from './models.js';
 import { clamp, lerp, mulberry32 } from './util.js';
 import { LocalNet } from './net.js';
@@ -246,7 +246,7 @@ export class Game {
   }
   onKill(victim, killer, wpn, kind, head) {
     const vn = this.nameOf(victim), kn = this.nameOf(killer);
-    const wn = WEAPONS[wpn] ? WEAPONS[wpn].name : ITEMS[wpn] ? ITEMS[wpn].name : wpn === 'frag' ? '수류탄' : wpn === 'fist' ? '주먹' : wpn === 'zone' ? '' : '';
+    const wn = WEAPONS[wpn] ? WEAPONS[wpn].name : ITEMS[wpn] ? ITEMS[wpn].name : wpn === 'redzone' ? '레드존 폭격' : wpn === 'vehicle' ? '차량' : wpn === 'frag' ? '수류탄' : wpn === 'fist' ? '주먹' : wpn === 'zone' ? '' : '';
     const mine = killer === this.myPeer, meV = victim === this.myPeer;
     const myTeam = this.actors.get(victim) && this.actors.get(victim).team === this.myTeam;
     this.hud.killFeed({ killer: killer === victim || killer === 'zone' || killer === 'fall' ? null : kn, victim: vn, weapon: wn, kind, head, mine, meV, team: myTeam, special: killer === 'zone' ? '자기장' : killer === 'fall' ? '낙하' : null });
@@ -308,6 +308,7 @@ export class Game {
     m.plane = makePlane(m.seed);
     m.zones = makeZones(m.seed, m.sp, W);
     m.care = makeCare(m.seed, m.zones, W).map((c) => ({ ...c, state: 'wait' }));
+    m.red = makeRedZones(m.seed, m.zones, W);
     for (const it of makeLoot(m.seed, W.lootPoints)) this.addItem(it);
     this.vehicles.spawn(m.seed);
     this.me = newMe();
@@ -491,6 +492,24 @@ export class Game {
         else if (g.type === 'molotov') this.startFire(g.p.x, g.p.y, g.p.z, g.owner);
         else if (g.type === 'stun') this.stunBang(g.p.x, g.p.y, g.p.z, g.owner);
         else { this.fx.smokeGrenade(g.p.x, g.p.y, g.p.z); this.audio.impact(g.p, 'box'); }
+      }
+    }
+  }
+  // ---- red zone bombardment ----
+  activeRedZone() { const m = this.match; if (!m || !m.red) return null; for (const R of m.red) if (m.t >= R.t0 && m.t < R.t0 + R.warn + R.dur + 1) return R; return null; }
+  updateRedZones() {
+    const m = this.match; if (!m || !m.red) return; const me = this.me, W = this.world;
+    for (const R of m.red) {
+      if (m.t < R.t0 || R.next >= R.bombs.length) continue;
+      if (!R.announced) { R.announced = true; this.hud.toast('레드존 경고! 지도에 표시된 빨간 구역에서 벗어나거나 건물 안으로 피하세요', 'warn'); this.audio.ui('hurt'); }
+      while (R.next < R.bombs.length && R.bombs[R.next][0] <= m.t) {
+        const [, x, z] = R.bombs[R.next++]; const y = W.groundAt(x, z, 999, 0.5);
+        if (m.t - R.bombs[R.next - 1][0] > 2) continue; // skip stale shells after a lag spike
+        this.fx.explosion(x, y, z); this.audio.explosion({ x, y, z }, 0.8);
+        const hurt = (px, py, pz) => { const d = Math.hypot(px - x, py - y, pz - z); if (d > 7) return 0; if (W.ceilingAbove(px, pz, py + 1.0) < py + 40) return 0; return 95 * (1 - d / 7) + 10; };
+        if (me.st === 'ground' || me.st === 'down' || me.st === 'swim' || me.st === 'drive' || me.st === 'ride') { const d = hurt(me.pos.x, me.pos.y + 1, me.pos.z); if (d > 0) this.takeDamage(d, 2, 'redzone', 'redzone'); const dd = Math.hypot(me.pos.x - x, me.pos.z - z); if (dd < 40) this.shake = Math.max(this.shake || 0, 0.8 * (1 - dd / 40)); }
+        if (this.isHost) this.bots.explosion(x, y, z, 'redzone', hurt);
+        for (const v of this.vehicles.list) if (!v.dead && Math.hypot(v.x - x, v.z - z) < 6 && v.mine) this.vehicles.damage(v, 160, 'redzone');
       }
     }
   }
@@ -691,7 +710,7 @@ export class Game {
     this.updatePlayer(dt);
     if (this.isHost) { this.bots.update(dt); this.hostCheckEnd(); }
     this.updateBullets(dt);
-    this.updateGrenades(dt); this.updateFires(dt); this.world.updateDoors(dt); this.vehicles.update(dt);
+    this.updateGrenades(dt); this.updateFires(dt); this.updateRedZones(); this.world.updateDoors(dt); this.vehicles.update(dt);
     if (this.isHost) { this.botDoorT = (this.botDoorT || 0) - dt; if (this.botDoorT <= 0) { this.botDoorT = 0.25; const W = this.world; for (const a of this.bots.list) { if (a.st !== 'ground') continue; const dn = W.doorNear(a.pos.x, a.pos.z, a.pos.y, 1.25); if (dn && W.doors[dn.id].target === 0) this.toggleDoor(dn.id, a.pos.x, a.pos.z); } } }
     // actors
     for (const a of this.actors.values()) {

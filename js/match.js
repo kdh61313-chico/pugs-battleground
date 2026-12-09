@@ -98,3 +98,26 @@ export function makeCare(seed, zones, world) {
   });
   return out;
 }
+
+// Red zones: bombardment areas inside the play area during the early/mid phases. Fully deterministic from the seed,
+// so every client sees the same shells land in the same places.
+export function makeRedZones(seed, zones, world) {
+  const rng = mulberry32(seed ^ 0x7ed2);
+  const out = [];
+  [0, 1, 2, 3].forEach((pi) => {
+    const ph = zones[pi]; if (!ph || rng() < 0.15) return;
+    const t0 = ph.tStart + 8 + rng() * Math.max(5, (ph.tShrink - ph.tStart) * 0.5);
+    const R = pi < 2 ? 85 : 65;
+    let x = ph.c0[0], z = ph.c0[1];
+    for (let k = 0; k < 30; k++) {
+      const a = rng() * Math.PI * 2, d = Math.sqrt(rng()) * Math.max(10, ph.r0 - R) * 0.8;
+      const cx = ph.c0[0] + Math.cos(a) * d, cz = ph.c0[1] + Math.sin(a) * d;
+      if (world.heightAt(cx, cz) > 1.5) { x = cx; z = cz; break; }
+    }
+    const warn = 12, dur = 22; const bombs = [];
+    const n = Math.round(dur / 0.42);
+    for (let k = 0; k < n; k++) { const a = rng() * Math.PI * 2, d = Math.sqrt(rng()) * R; bombs.push([t0 + warn + k * 0.42 + rng() * 0.3, x + Math.cos(a) * d, z + Math.sin(a) * d]); }
+    out.push({ t0, warn, dur, x, z, r: R, bombs, next: 0 });
+  });
+  return out;
+}
