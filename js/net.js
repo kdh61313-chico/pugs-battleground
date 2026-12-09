@@ -84,6 +84,10 @@ export function cleanCode(s) { return String(s || '').toUpperCase().replace(/[^A
 // Same interface as Net: join(code) / leave() / peers() / send(obj) / onPeers(change) / myPeer.
 const TRYSTERO_URL = 'https://cdn.jsdelivr.net/npm/trystero@0.27.0/+esm';
 const APP_ID = 'last-circle-br.kdh61313-chico.v3';
+// Relay fallback: when two browsers can't open a direct WebRTC link (strict NAT, mobile data, company Wi-Fi),
+// game state also flows through public MQTT-over-WebSocket brokers. Direct links win whenever they exist.
+const MQTT_URL = 'https://cdn.jsdelivr.net/npm/mqtt@5.17.0/dist/mqtt.esm.js';
+const BROKERS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081'];
 export class P2PNet {
   constructor() {
     this.lib = null; this.room = null; this.available = false; this.connected = false; this.p2p = true;
@@ -94,6 +98,7 @@ export class P2PNet {
   async init() {
     try {
       if (typeof RTCPeerConnection === 'undefined') { this.onStatus('offline'); return false; }
+      this.mqLib = import(/* @vite-ignore */ MQTT_URL).catch(() => null); // fetch the relay library in parallel so joining is instant
       this.lib = await import(/* @vite-ignore */ TRYSTERO_URL);
       this.available = true; this.onStatus('ready');
       return true;
@@ -103,7 +108,8 @@ export class P2PNet {
     await this.leave();
     const room = this.lib.joinRoom({
       appId: APP_ID, identity: 'none',
-      rtcConfig: { iceServers: [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }, { urls: 'stun:stun.cloudflare.com:3478' }] },
+      rtcConfig: { iceServers: [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }, { urls: 'stun:stun.cloudflare.com:3478' },
+        { urls: ['turn:openrelay.metered.ca:80', 'turn:openrelay.metered.ca:443', 'turns:openrelay.metered.ca:443?transport=tcp'], username: 'openrelayproject', credential: 'openrelayproject' }] },
     }, 'lc3-' + code.toLowerCase());
     this.room = room; this.code = code;
     const act = room.makeAction('st');
@@ -111,13 +117,12 @@ export class P2PNet {
     act.onMessage((data, ctx) => {
       const id = typeof ctx === 'string' ? ctx : ctx && ctx.peerId;
       if (!id || !data || typeof data !== 'object') return;
-      const known = this.others.has(id);
-      const p = { peer: id, by: null, isMe: false, sameTab: false, kind: 'viewer', guest: false, presence: data, updatedAt: Date.now() };
-      this.others.set(id, p);
-      if (!known) this.joined.push(p);
-      this.fire();
+      this.lastRtc.set(id, Date.now());
+      this.deliver(id, data);
     });
+    this.lastRtc = new Map(); this.relayPeers = new Map(); this.relaySeq = 0; this.relaySeen = new Map();
     room.onPeerJoin((c) => {
+
       const id = typeof c === 'string' ? c : c.peerId;
       this.connected = true; this.onStatus('connected');
       if (this.mine && this.sendSt) this.sendSt(this.mine, id); // late joiner gets our state right away
@@ -130,7 +135,55 @@ export class P2PNet {
     try { const self = await room.getSelf(); this.myPeer = self.peerId; } catch (e) { this.myPeer = 'me-' + Math.random().toString(36).slice(2, 10); }
     this.connected = true; this.onStatus('connected');
     this.fire();
+    this.startRelay(code);
     return room;
+  }
+  deliver(id, data) {
+    const known = this.others.has(id);
+    const p = { peer: id, by: null, isMe: false, sameTab: false, kind: 'viewer', guest: false, presence: data, updatedAt: Date.now() };
+    this.others.set(id, p);
+    if (!known) { this.joined.push(p); this.connected = true; this.onStatus('connected'); }
+    this.fire();
+  }
+  // ---- MQTT relay ----
+  async startRelay(code) {
+    const myRoom = this.room;
+    try {
+      const lib = (await this.mqLib) || await import(/* @vite-ignore */ MQTT_URL); const connect = lib.connect || (lib.default && lib.default.connect);
+      if (this.room !== myRoom || !connect) return;
+      this.topic = 'lastcircle/' + APP_ID + '/' + code.toLowerCase();
+      this.mq = BROKERS.map((url) => {
+        const c = connect(url, { clientId: 'lc_' + Math.random().toString(36).slice(2, 12), clean: true, connectTimeout: 6000, reconnectPeriod: 4000, keepalive: 30 });
+        c.on('connect', () => { c.subscribe(this.topic); this.relayHello(); });
+        c.on('message', (t, buf) => this.onRelay(buf));
+        c.on('error', () => {});
+        return c;
+      });
+      this.relayTimer = setInterval(() => this.relayTick(), 1000);
+    } catch (e) { console.warn('relay unavailable', e); }
+  }
+  relayPub(obj) {
+    if (!this.mq) return; const msg = JSON.stringify(obj);
+    for (const c of this.mq) if (c.connected) { try { c.publish(this.topic, msg, { qos: 0 }); } catch (e) {} }
+  }
+  relayHello() { this.relayPub({ f: this.myPeer, s: ++this.relaySeq, hb: 1 }); }
+  relayNeeded() { const now = Date.now(); for (const [id, t] of this.relayPeers) if (now - t < 8000 && !(now - (this.lastRtc.get(id) || 0) < 2500)) return true; return false; }
+  onRelay(buf) {
+    let m; try { m = JSON.parse(typeof buf === 'string' ? buf : new TextDecoder().decode(buf)); } catch (e) { return; }
+    if (!m || !m.f || m.f === this.myPeer) return;
+    const last = this.relaySeen.get(m.f) || 0; if (m.s <= last && m.s > last - 1e6) return; // duplicate from another broker / old
+    this.relaySeen.set(m.f, m.s);
+    const isNew = !this.relayPeers.has(m.f) || Date.now() - this.relayPeers.get(m.f) > 8000;
+    this.relayPeers.set(m.f, Date.now());
+    if (isNew) { this.relayHello(); if (this.mine) this.relayPub({ f: this.myPeer, s: ++this.relaySeq, d: this.mine }); }
+    if (m.d && !(Date.now() - (this.lastRtc.get(m.f) || 0) < 2500)) { this.viaRelay = true; this.deliver(m.f, m.d); }
+  }
+  relayTick() {
+    if (!this.room) return; const now = Date.now();
+    this.relayHello();
+    // peers that only existed through the relay and went quiet are gone
+    for (const [id, t] of this.relayPeers) if (now - t > 12000) { this.relayPeers.delete(id); if (now - (this.lastRtc.get(id) || 0) > 12000) { const p = this.others.get(id); if (p) { this.others.delete(id); this.left.push(p); this.fire(); } } }
+    if (this.relayNeeded() && this.mine && now - (this.relayLastSend || 0) > 900) { this.relayLastSend = now; this.relayPub({ f: this.myPeer, s: ++this.relaySeq, d: this.mine }); }
   }
   fire() {
     if (this.fireQueued) return; this.fireQueued = true;
@@ -141,6 +194,9 @@ export class P2PNet {
     });
   }
   async leave() {
+    if (this.relayTimer) clearInterval(this.relayTimer); this.relayTimer = null;
+    if (this.mq) { for (const c of this.mq) { try { c.end(true); } catch (e) {} } this.mq = null; }
+    if (this.relayPeers) this.relayPeers.clear();
     if (this.room) { try { await this.room.leave(); } catch (e) {} }
     this.room = null; this.others.clear(); this.sendSt = null;
   }
@@ -157,6 +213,7 @@ export class P2PNet {
   }
   flush() {
     const obj = this.pending; if (!obj) return; this.pending = null;
+    if (this.relayNeeded()) { const now = Date.now(); if (now - (this.relayLastSend || 0) > 80) { this.relayLastSend = now; this.relayPub({ f: this.myPeer, s: ++this.relaySeq, d: obj }); } else { this.relayDirty = obj; if (!this.relayT2) this.relayT2 = setTimeout(() => { this.relayT2 = null; const o = this.relayDirty; this.relayDirty = null; if (o && this.room) { this.relayLastSend = Date.now(); this.relayPub({ f: this.myPeer, s: ++this.relaySeq, d: o }); } }, 85); } }
     if (!this.others.size) return; // nobody to talk to yet; state is resent on join
     this.sending = true;
     let p;

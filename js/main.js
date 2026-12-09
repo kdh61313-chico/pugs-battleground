@@ -130,7 +130,8 @@ app.joinRoom = async (raw) => {
   game.net = realNet;
   try {
     await game.enterRoom(code, false);
-    setTimeout(() => { if (game.mode === 'lobby' && game.lobbyPeers().length <= 1) hud.chat('알림', `코드 ${code} 방에 아직 아무도 없습니다. 코드를 다시 확인하거나 친구가 먼저 방을 만들 때까지 기다리세요.`); }, 3500);
+    hud.chat('알림', `${code} 방에 연결 중… (보통 1~3초)`);
+    setTimeout(() => { if (game.mode === 'lobby' && game.lobbyPeers().length <= 1) hud.chat('알림', `코드 ${code} 방을 아직 찾지 못했습니다. 코드를 확인하거나 방장이 방을 연 상태인지 확인하세요. 계속 자동으로 연결을 시도합니다.`); }, 9000);
   } catch (e) { menuError('입장 실패: ' + (e.code || e.message)); }
 };
 app.practice = (cfg) => { game.realNet = realNet; game.startPractice(cfg); };
