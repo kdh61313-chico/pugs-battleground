@@ -1,6 +1,6 @@
 // ===== LAST CIRCLE · deterministic match setup (plane path, zones, loot, care drops) =====
 import { mulberry32, rand, weightedPick, clamp, lerp } from './util.js';
-import { ZONE_PHASES, ZONE_START, ZONE_R0, LOOT_TABLE, LOOT_WEAPONS, LOOT_ATTACH, LOOT_ARMOR, LOOT_HEAL, LOOT_BOOST, LOOT_THROW, CARE_LOOT, WEAPONS, AMMO } from './data.js';
+import { ZONE_PHASES, ZONE_START, ZONE_R0, LOOT_TABLE, LOOT_WEAPONS, LOOT_ATTACH, LOOT_ARMOR, LOOT_HEAL, LOOT_BOOST, LOOT_THROW, LOOT_MELEE, CARE_LOOT, WEAPONS, AMMO } from './data.js';
 
 export function makePlane(seed) {
   const rng = mulberry32(seed ^ 0xa11);
@@ -67,6 +67,7 @@ export function makeLoot(seed, points) {
       case 'heal': { const h = weightedPick(rng, LOOT_HEAL); add(h, h === 'bandage' ? 5 : 1, x, y, z); break; }
       case 'boost': add(weightedPick(rng, LOOT_BOOST), 1, x, y, z); break;
       case 'throw': add(weightedPick(rng, LOOT_THROW), 1, x, y, z); break;
+      case 'melee': add(weightedPick(rng, LOOT_MELEE), 1, x, y, z); break;
     }
   }
   return items;

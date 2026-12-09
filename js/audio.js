@@ -92,9 +92,15 @@ export class Audio {
       n.connect(f); f.connect(g); g.connect(o); n.start(t, Math.random()); n.stop(t + 0.3);
     }
   }
-  explosion(pos) {
+  deafen(sec) {
+    if (!this.ctx || !this.master) return; const c = this.ctx, t = c.currentTime;
+    const g = this.master.gain; g.cancelScheduledValues(t); g.setValueAtTime(this.vol * 0.08, t); g.linearRampToValueAtTime(this.vol, t + sec);
+    const o = c.createOscillator(); o.type = 'sine'; o.frequency.value = 3600; const og = c.createGain(); og.gain.setValueAtTime(0.06, t); og.gain.exponentialRampToValueAtTime(0.0005, t + sec);
+    o.connect(og); og.connect(c.destination); o.start(t); o.stop(t + sec + 0.1);
+  }
+  explosion(pos, scale = 1) {
     if (!this.ctx) return;
-    const [g0, pan, d] = this.spatial(pos.x, pos.y, pos.z); const c = this.ctx, t = c.currentTime; const o = this.out(pan);
+    let [g0, pan, d] = this.spatial(pos.x, pos.y, pos.z); g0 *= scale; const c = this.ctx, t = c.currentTime; const o = this.out(pan);
     const n = this.noiseSrc(); const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.setValueAtTime(3000 * (1 - Math.min(0.8, d / 400)), t); f.frequency.exponentialRampToValueAtTime(120, t + 1.2);
     const g = c.createGain(); g.gain.setValueAtTime(g0 * 3, t); g.gain.exponentialRampToValueAtTime(0.0005, t + 1.6);
     n.connect(f); f.connect(g); g.connect(o); n.start(t); n.stop(t + 1.7);

@@ -206,6 +206,9 @@ select.field{padding:9px 10px}
 .it{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:5px;background:rgba(255,255,255,.04);margin-bottom:5px;cursor:pointer;font-size:13px;border:1px solid transparent}
 .it:hover{border-color:var(--acc);background:rgba(255,181,71,.08)}
 .it .ic{width:30px;height:30px;border-radius:4px;flex:none;display:flex;align-items:center;justify-content:center;font-family:Rajdhani;font-weight:700;font-size:11px;color:#111}
+.it .ic.img{width:44px;height:34px;background:#23272c center/contain no-repeat;border:1px solid rgba(255,255,255,.08)}
+.it .ic.img.wide{width:64px}
+.wcard{position:relative}.wcard .wimg{height:58px;margin:6px 0 2px;background:radial-gradient(ellipse at center,rgba(255,255,255,.07),transparent 70%),center/contain no-repeat;background-size:auto,contain;pointer-events:none}.wcard .atts{position:relative}
 .it .q{margin-left:auto;font-family:Rajdhani;font-weight:700;font-size:16px}
 .it .sub{display:block;font-size:11px;color:var(--dim)}
 .capbar{height:5px;background:rgba(255,255,255,.1);border-radius:3px;overflow:hidden;margin-bottom:12px}
@@ -218,8 +221,8 @@ select.field{padding:9px 10px}
 .att{flex:1;border:1px dashed rgba(255,255,255,.18);border-radius:4px;padding:6px 4px;font-size:11px;text-align:center;color:var(--dim);min-height:38px;cursor:pointer}
 .att.has{border-style:solid;color:#fff;background:rgba(95,211,255,.1);border-color:rgba(95,211,255,.4)}
 .att.na{opacity:.25;cursor:default}
-.eqrow{display:flex;gap:8px;margin-bottom:12px}
-.eq{flex:1;border:1px solid var(--line);border-radius:6px;padding:8px;text-align:center;font-size:12px;cursor:pointer;color:var(--dim)}
+.eqrow{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+.eq{flex:1 1 30%;min-width:0;border:1px solid var(--line);border-radius:6px;padding:7px 4px;text-align:center;font-size:12px;cursor:pointer;color:var(--dim)}
 .eq b{display:block;color:#fff;font-size:13px}
 #map canvas{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);border-radius:8px;box-shadow:0 0 0 1px rgba(255,255,255,.2);cursor:crosshair}
 #mapHelp{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);font-size:12px;color:var(--dim)}
@@ -364,6 +367,7 @@ body.touch .menuFoot{display:none}
   <div id="topRight"><div class="counts"><div class="cbox">생존<b id="cAlive">0</b></div><div class="cbox k">처치<b id="cKills">0</b></div></div><div id="feed"></div></div>
   <div id="netWarn">⚠ 연결 재시도 중…</div>
   <div id="teamList"></div>
+  <div id="blind" style="position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:30"></div>
   <div id="sndRing"></div>
   <div id="itemTags"></div>
   <div id="cross"><i class="t"></i><i class="b"></i><i class="l"></i><i class="r"></i><i class="c"></i></div>
@@ -409,24 +413,28 @@ body.touch .menuFoot{display:none}
   <div class="sr">소리 방향 표시 (총성·발소리)<input type="checkbox" id="oSnd"></div>
   <div class="sr">근처 아이템 이름 표시<input type="checkbox" id="oTags"></div>
   <div class="sr">자동 줍기 (탄약·회복·상위 장비)<input type="checkbox" id="oAuto"></div>
-  <div class="sr">조준 토글 (우클릭 한 번)<input type="checkbox" id="oAdsT"></div>
+  <div class="sr">우클릭 조준 항상 토글 (끄면 배그식: 짧게=고정, 길게=누르는 동안)<input type="checkbox" id="oAdsT"></div>
   <div class="sr">터치 시점 감도<input type="range" id="oTouch" min="0.3" max="3" step="0.05"><span id="oTouchV"></span></div>
   <div class="hint">그래픽 품질 변경은 새로고침 후 완전히 적용됩니다.</div>
   <div class="row" style="margin-top:16px"><button class="btn pri" id="bResume" style="flex:1">계속하기</button><button class="btn" id="bQuit" style="flex:1">경기 나가기</button></div>
 </div></div>
 <div id="help" class="ov"><div class="box"><h2>조작법</h2>
   <div class="keys">
-    <kbd>W A S D</kbd><span>이동 · <b>Shift</b> 달리기 · <b>Space</b> 점프 · <b>C</b> 앉기</span>
-    <kbd>마우스 좌/우</kbd><span>사격 / 조준(누르고 있기)</span>
-    <kbd>R</kbd><span>재장전 · <b>B</b> 사격 모드 변경</span>
-    <kbd>1 2 3 4 5</kbd><span>주무기1 · 주무기2 · 권총 · 맨손 · 투척무기(다시 누르면 종류 변경)</span>
-    <kbd>F</kbd><span>줍기 · 낙하 · 낙하산 펼치기 · 팀원 부활(길게) · <b>Shift+F</b> 주변 모두 줍기</span>
-    <kbd>Alt</kbd><span>누르고 있으면 자유 시점 (3인칭 주변 둘러보기)</span>
-    <kbd>=</kbd><span>자동 달리기 (W/S로 해제) · 탄약·회복·상위 장비는 자동 줍기 (설정에서 끄기)</span>
-    <kbd>Tab</kbd><span>인벤토리 (부착물 장착/해제, 아이템 버리기)</span>
-    <kbd>M</kbd><span>지도 (우클릭으로 마커) · <b>T</b> 조준 지점 마커</span>
-    <kbd>H</kbd><span>상황에 맞는 회복 · <b>7 8 9 0 -</b> 붕대·구급·메디킷·드링크·주사</span>
-    <kbd>Q / E</kbd><span>기울이기 · <b>V</b> 1인칭/3인칭 · <b>휠</b> 무기 교체</span>
+    <kbd>W A S D</kbd><span>이동 · <b>Shift</b> 달리기 · <b>Ctrl</b> 걷기(발소리 안 남) · <b>Space</b> 점프/넘기</span>
+    <kbd>C / Z</kbd><span>앉기 / 엎드리기</span>
+    <kbd>마우스 좌</kbd><span>사격 · 투척(누르고 있다 놓기) · 근접 공격</span>
+    <kbd>마우스 우</kbd><span>짧게 누르면 조준 고정 · 길게 누르면 누르는 동안만 조준</span>
+    <kbd>Shift</kbd><span>스코프 조준 중 숨 참기 (흔들림 감소, 약 5초)</span>
+    <kbd>PgUp / PgDn</kbd><span>영점 조절 (휠 클릭으로 초기화)</span>
+    <kbd>R · B</kbd><span>재장전 · 사격 모드 변경</span>
+    <kbd>1 2 3 4 5</kbd><span>주무기1 · 주무기2 · 권총 · 근접무기 · 투척무기</span>
+    <kbd>G</kbd><span>투척무기 꺼내기 / 종류 변경 (수류탄·연막·화염병·섬광)</span>
+    <kbd>X</kbd><span>무기 집어넣기 · <b>휠</b> 무기 교체</span>
+    <kbd>F</kbd><span>줍기 · 낙하 · 낙하산 · 부활(길게) · <b>Shift+F</b> 주변 모두 줍기</span>
+    <kbd>Alt</kbd><span>누르고 있으면 자유 시점</span>
+    <kbd>Q / E</kbd><span>기울이기 · <b>V</b> 1인칭/3인칭 · <b>=</b> 자동 달리기</span>
+    <kbd>7 8 9 0 -</kbd><span>붕대 · 구급키트 · 메디킷 · 에너지 드링크 · 진통제 · <b>H</b> 알맞은 회복</span>
+    <kbd>Tab · M</kbd><span>인벤토리 · 지도 (우클릭 마커) · <b>T</b> 조준 지점 마커</span>
     <kbd>ESC</kbd><span>설정 / 경기 나가기</span>
   </div>
   <div class="hint" style="margin-top:14px">규칙: 비행기에서 뛰어내려 무기와 장비를 줍고, 줄어드는 파란 자기장 밖에 있으면 체력이 닳습니다. 마지막까지 살아남은 사람(팀)이 승리합니다.</div>

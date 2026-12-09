@@ -173,6 +173,18 @@ export class Effects {
     for (let i = 0; i < 26; i++) this.glow.spawn(x + (Math.random() - 0.5) * 0.9, y + (Math.random() - 0.5) * 0.8, z + (Math.random() - 0.5) * 0.9, (Math.random() - 0.5) * 3.5, Math.random() * 2, (Math.random() - 0.5) * 3.5, 0.04 + Math.random() * 0.05, 0.75, 0.88, 1.0, 0.9, 0.7 + Math.random() * 0.5, 9.8, 0, 0.5);
     for (let i = 0; i < 6; i++) this.smoke.spawn(x, y, z, (Math.random() - 0.5) * 1.5, Math.random(), (Math.random() - 0.5) * 1.5, 0.25, 0.85, 0.9, 0.95, 0.25, 0.6, 0, 0.6, 1);
   }
+  fire(x, y, z, R, dt) {
+    const n = Math.min(6, Math.ceil(dt * 90));
+    for (let i = 0; i < n; i++) { const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * R; const px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r;
+      this.glow.spawn(px, y + 0.05, pz, (Math.random() - 0.5) * 0.4, 1.2 + Math.random() * 1.6, (Math.random() - 0.5) * 0.4, 0.35 + Math.random() * 0.45, 1, 0.45 + Math.random() * 0.25, 0.12, 0.9, 0.45 + Math.random() * 0.4, -0.5, -0.4, 0.5); }
+    if (Math.random() < dt * 6) this.smoke.spawn(x + (Math.random() - 0.5) * R, y + 1.2, z + (Math.random() - 0.5) * R, 0, 1.2, 0, 0.9, 0.12, 0.11, 0.1, 0.55, 2.5, -0.2, 1.2, 0.6);
+    this.flash.position.set(x, y + 1, z); this.flash.intensity = Math.max(this.flash.intensity, 7 + Math.random() * 4); this.flash.distance = 14; this.flashT = Math.max(this.flashT, 0.06);
+  }
+  flashBang(x, y, z) {
+    for (let i = 0; i < 24; i++) this.glow.spawn(x, y + 0.3, z, (Math.random() - 0.5) * 8, Math.random() * 5, (Math.random() - 0.5) * 8, 0.4 + Math.random() * 0.4, 1, 1, 0.95, 1, 0.25, 4, 1, 3);
+    for (let i = 0; i < 10; i++) this.smoke.spawn(x, y + 0.3, z, (Math.random() - 0.5) * 2, Math.random() * 1.5, (Math.random() - 0.5) * 2, 0.6, 0.8, 0.8, 0.82, 0.4, 1.6, 0, 1, 1);
+    this.flash.position.set(x, y + 1, z); this.flash.intensity = 90; this.flash.distance = 40; this.flashT = 0.12;
+  }
   explosion(x, y, z) {
     for (let i = 0; i < 30; i++) this.glow.spawn(x, y + 0.5, z, (Math.random() - 0.5) * 14, Math.random() * 10, (Math.random() - 0.5) * 14, 0.8 + Math.random(), 1, 0.6, 0.25, 1, 0.35, 6, 2, 3);
     for (let i = 0; i < 30; i++) this.smoke.spawn(x, y + 0.5, z, (Math.random() - 0.5) * 6, Math.random() * 4, (Math.random() - 0.5) * 6, 1.6, 0.25, 0.23, 0.2, 0.75, 3 + Math.random() * 2, -0.3, 1.8, 1.2);

@@ -5,7 +5,7 @@ export const GAME_VER = 3;
 export const AMMO = {
   a556: { name: '5.56mm', stack: 30, w: 0.5, color: 0x6fae4a },
   a762: { name: '7.62mm', stack: 30, w: 0.7, color: 0xc8963c },
-  a9: { name: '9mm', stack: 30, w: 0.375, color: 0xd6c84a },
+  a9: { name: '9mm', stack: 30, w: 0.4, color: 0xd6c84a },
   a45: { name: '.45 ACP', stack: 30, w: 0.4, color: 0x5a8fd0 },
   a12: { name: '12 게이지', stack: 10, w: 1.25, color: 0xc84a3c },
   a300: { name: '.300 매그넘', stack: 10, w: 1.0, color: 0x9a4ad0 },
@@ -55,7 +55,15 @@ export const ITEMS = {
   energy: { name: '에너지 드링크', kind: 'boost', w: 4, stack: 1, time: 4, boost: 40, color: 0x3fa9f5 },
   painkiller: { name: '진통 주사', kind: 'boost', w: 10, stack: 1, time: 6, boost: 60, color: 0xf5a93f },
   frag: { name: '세열 수류탄', kind: 'throw', w: 12, stack: 1, color: 0x3b4a2a },
-  smoke: { name: '연막탄', kind: 'throw', w: 10, stack: 1, color: 0x8a8f96 },
+  smoke: { name: '연막탄', kind: 'throw', w: 14, stack: 1, color: 0x8a8f96 },
+  molotov: { name: '화염병', kind: 'throw', w: 18, stack: 1, color: 0x9a5a2a },
+  stun: { name: '섬광탄', kind: 'throw', w: 12, stack: 1, color: 0x4a6a8a },
+  adrenaline: { name: '아드레날린 주사기', kind: 'boost', w: 20, stack: 1, time: 8, boost: 100, color: 0xd94a4a },
+  belt: { name: '유틸리티 벨트', kind: 'belt', lvl: 1, cap: 50, color: 0x5a4a32 },
+  pan: { name: '프라이팬', kind: 'melee', w: 0, dmg: 80, range: 1.9, rate: 0.85, color: 0x2a2a2c, block: true },
+  machete: { name: '마체테', kind: 'melee', w: 0, dmg: 60, range: 1.8, rate: 0.6, color: 0x9aa0a6 },
+  crowbar: { name: '쇠지렛대', kind: 'melee', w: 0, dmg: 60, range: 1.8, rate: 0.7, color: 0x8a2a24 },
+  sickle: { name: '낫', kind: 'melee', w: 0, dmg: 60, range: 1.7, rate: 0.55, color: 0x6a6e72 },
   helm1: { name: '헬멧 Lv.1', kind: 'helm', lvl: 1, red: 0.3, dur: 80, color: 0x6b7a4a },
   helm2: { name: '헬멧 Lv.2', kind: 'helm', lvl: 2, red: 0.4, dur: 150, color: 0x4e5a3a },
   helm3: { name: '헬멧 Lv.3', kind: 'helm', lvl: 3, red: 0.55, dur: 230, color: 0x2f3526 },
@@ -66,7 +74,9 @@ export const ITEMS = {
   bag2: { name: '배낭 Lv.2', kind: 'bag', lvl: 2, cap: 200, color: 0x4a5a3a },
   bag3: { name: '배낭 Lv.3', kind: 'bag', lvl: 3, cap: 250, color: 0x3a3f4a },
 };
-export const BASE_CAP = 60;
+export const BASE_CAP = 20; // pockets; vest +50, belt +50, backpack +150/200/250
+export const THROWS = ['frag', 'smoke', 'molotov', 'stun'];
+export const VEST_CAP = 50;
 
 export function itemInfo(type) {
   if (WEAPONS[type]) return { name: WEAPONS[type].name, kind: 'weapon', def: WEAPONS[type] };
@@ -84,15 +94,16 @@ export function itemWeight(type, qty = 1) {
 
 // ---- loot tables ----
 export const LOOT_TABLE = [
-  ['weapon', 24], ['ammo', 22], ['heal', 16], ['attach', 14], ['armor', 12], ['throw', 6], ['boost', 6],
+  ['weapon', 24], ['ammo', 22], ['heal', 16], ['attach', 14], ['armor', 12], ['throw', 7], ['boost', 6], ['melee', 3],
 ];
 export const LOOT_WEAPONS = [['kv47', 10], ['m5c', 11], ['sable', 6], ['ranger', 4], ['hawk', 5], ['longbow', 4], ['stinger', 10], ['vex', 8], ['breacher', 8], ['p9', 12]];
 export const LOOT_ATTACH = [['s_red', 10], ['s_holo', 9], ['s_2x', 7], ['s_4x', 4], ['s_8x', 1.5], ['m_comp', 6], ['m_supp', 3], ['m_flash', 5], ['g_vert', 6], ['g_ang', 6], ['x_ext', 6], ['x_quick', 5], ['x_eq', 2.5]];
-export const LOOT_ARMOR = [['helm1', 12], ['helm2', 6], ['helm3', 0.8], ['vest1', 12], ['vest2', 6], ['vest3', 0.8], ['bag1', 10], ['bag2', 6], ['bag3', 1.2]];
+export const LOOT_ARMOR = [['helm1', 12], ['helm2', 6], ['helm3', 0.8], ['vest1', 12], ['vest2', 6], ['vest3', 0.8], ['bag1', 10], ['bag2', 6], ['bag3', 1.2], ['belt', 5]];
+export const LOOT_MELEE = [['pan', 5], ['machete', 3], ['crowbar', 3], ['sickle', 3]];
 export const LOOT_HEAL = [['bandage', 14], ['firstaid', 6], ['medkit', 1]];
-export const LOOT_BOOST = [['energy', 6], ['painkiller', 4]];
-export const LOOT_THROW = [['frag', 6], ['smoke', 4]];
-export const CARE_LOOT = [['wraith', 3], ['hailstorm', 3], ['s_8x', 2], ['vest3', 3], ['helm3', 3], ['medkit', 3], ['bag3', 2], ['x_eq', 1]];
+export const LOOT_BOOST = [['energy', 6], ['painkiller', 4], ['adrenaline', 0.4]];
+export const LOOT_THROW = [['frag', 6], ['smoke', 4], ['molotov', 3], ['stun', 3]];
+export const CARE_LOOT = [['wraith', 3], ['hailstorm', 3], ['s_8x', 2], ['vest3', 3], ['helm3', 3], ['medkit', 3], ['bag3', 2], ['x_eq', 1], ['adrenaline', 2]];
 
 // ---- blue zone schedule [wait, shrink, radius, dps] ----
 export const ZONE_PHASES = [

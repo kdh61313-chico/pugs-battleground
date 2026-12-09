@@ -216,6 +216,7 @@ export class BotManager {
   }
   fire(a, t, d, def, dt) {
     const g = this.g, B = a.brain; const m = g.match;
+    if (B.stunUntil > m.t) return; // blinded by a stun grenade
     B.mag--; a.sq++;
     { // bullets break any window between the bot and its target
       const ex = a.pos.x, ey = a.pos.y + 1.45, ez = a.pos.z; const tx = t.pos.x - ex, ty = t.pos.y + 1.1 - ey, tz = t.pos.z - ez; const L = Math.hypot(tx, ty, tz);

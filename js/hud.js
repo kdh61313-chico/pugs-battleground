@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { WEAPONS, AMMO, ATTACH, ITEMS, itemInfo, itemWeight, PLAYER_COLORS, TEAM_COLORS, TOWNS } from './data.js';
 import { fmtTime, escapeHtml, clamp } from './util.js';
 import { planePos } from './match.js';
+import { IconMaker } from './icons.js';
 
 const $ = (id) => document.getElementById(id);
 const hex = (n) => '#' + n.toString(16).padStart(6, '0');
@@ -219,6 +220,7 @@ export class Hud {
     const d = document.createElement('div'); d.className = 'dd'; d.style.transform = `rotate(${-ang}rad)`;
     $('dirs').appendChild(d); requestAnimationFrame(() => (d.style.opacity = 0)); setTimeout(() => d.remove(), 1300);
   }
+  blind(k) { const el = $('blind'); if (!el) return; el.style.transition = 'none'; el.style.opacity = String(Math.min(1, k * 1.1)); requestAnimationFrame(() => requestAnimationFrame(() => { el.style.transition = `opacity ${1.5 + k * 3.5}s ease-in`; el.style.opacity = '0'; })); }
   flashDamage(k) { const el = $('dmg'); el.style.transition = 'none'; el.style.boxShadow = `inset 0 0 160px rgba(200,0,0,${0.25 + k * 0.5})`; requestAnimationFrame(() => { el.style.transition = 'box-shadow .7s'; el.style.boxShadow = 'inset 0 0 160px rgba(200,0,0,0)'; }); }
   recoilPulse() { this.spreadPulse = 1; }
   prompt(t) { const el = $('prompt'); if (t) { el.textContent = t; el.style.display = 'block'; } else el.style.display = 'none'; }
@@ -265,6 +267,9 @@ export class Hud {
       const info = itemInfo(type); const k = kind || info.kind;
       const lbl = k === 'weapon' ? WEAPONS[type].cat : k === 'ammo' ? AMMO[type].name.replace(/mm| 게이지| ACP| 매그넘/g, '') : KIND_LBL[k] || '?';
       const col = k === 'ammo' ? hex(AMMO[type].color) : KIND_COL[k] || '#888';
+      if (!this.icons && g.renderer) this.icons = new IconMaker(g.renderer);
+      const url = this.icons && this.icons.get(type);
+      if (url) return `<span class="ic img ${k === 'weapon' || k === 'melee' ? 'wide' : ''}" style="background-image:url(${url})"></span>`;
       return `<span class="ic" style="background:${col}">${lbl}</span>`;
     };
     // near
@@ -294,11 +299,11 @@ export class Hud {
     }
     // equipment
     const eq = $('invEq'); eq.innerHTML = '';
-    const gear = [['helm', '헬멧', me.helm && ITEMS[me.helm.type], me.helm && me.helm.dur], ['vest', '방탄복', me.vest && ITEMS[me.vest.type], me.vest && me.vest.dur], ['bag', '배낭', me.bag && ITEMS[me.bag], null]];
+    const gear = [['helm', '헬멧', me.helm && ITEMS[me.helm.type], me.helm && me.helm.dur], ['vest', '방탄복', me.vest && ITEMS[me.vest.type], me.vest && me.vest.dur], ['bag', '배낭', me.bag && ITEMS[me.bag], null], ['belt', '벨트', me.belt && ITEMS.belt, null], ['melee', '근접 [4]', me.melee && ITEMS[me.melee], null]];
     for (const [k, nm, it, dur] of gear) {
       const d = document.createElement('div'); d.className = 'eq'; d.dataset.drop = 'gear'; d.dataset.kind = k;
-      if (it) d.dataset.src = S({ from: 'gear', kind: k, type: k === 'bag' ? me.bag : me[k].type });
-      d.innerHTML = it ? `<b>${nm} Lv.${it.lvl}</b>${dur != null ? '내구도 ' + Math.max(0, Math.round((dur / it.dur) * 100)) + '%' : '용량 ' + it.cap}` : `<b style="color:var(--dim)">${nm}</b>없음`;
+      if (it) d.dataset.src = S({ from: 'gear', kind: k, type: k === 'bag' ? me.bag : k === 'belt' ? 'belt' : k === 'melee' ? me.melee : me[k].type });
+      d.innerHTML = !it ? `<b style="color:var(--dim)">${nm}</b>없음` : k === 'melee' ? `<b>${escapeHtml(it.name)}</b>${nm}` : k === 'belt' ? `<b>${nm}</b>용량 +${it.cap}` : `<b>${nm} Lv.${it.lvl}</b>${dur != null ? '내구도 ' + Math.max(0, Math.round((dur / it.dur) * 100)) + '%' + (k === 'vest' ? ' · +50' : '') : '용량 +' + it.cap}`;
       eq.appendChild(d);
     }
     const wEl = $('invW'); wEl.innerHTML = '';
@@ -308,7 +313,9 @@ export class Hud {
       if (!w) { d.innerHTML = `<div class="wt">${nm}<span>비어 있음 · 총을 끌어 놓으세요</span></div>`; wEl.appendChild(d); return; }
       d.dataset.src = S({ from: 'weapon', slot: i, type: w.id });
       const def = WEAPONS[w.id]; const st = g.wstats(w);
-      d.innerHTML = `<div class="wt">${escapeHtml(def.name)}<span>${i + 1} · ${def.cat} · ${AMMO[def.ammo].name} · ${w.mag}/${st.mag}</span></div><div class="atts">${['s', 'm', 'g', 'x'].map((sl) => { const has = w.att[sl]; const ok = def.slots.includes(sl); const src = has ? ` data-src="${S({ from: 'att', slot: i, aslot: sl, type: has })}"` : ''; return `<div class="att ${has ? 'has' : ''} ${ok ? '' : 'na'}" ${ok ? `data-drop="att" data-slot="${i}" data-a="${sl}"` : ''}${src}>${has ? escapeHtml(ATTACH[has].name) : SL[sl]}</div>`; }).join('')}</div><div class="hint" style="margin-top:6px">탭: 들기 · 끌어서 다른 칸과 교체 · 주변으로 끌면 버림</div>`;
+      if (!this.icons && g.renderer) this.icons = new IconMaker(g.renderer);
+      const wimg = this.icons ? this.icons.get(w.id) : '';
+      d.innerHTML = `<div class="wt">${escapeHtml(def.name)}<span>${i + 1} · ${def.cat} · ${AMMO[def.ammo].name} · ${w.mag}/${st.mag}</span></div>` + (wimg ? `<div class="wimg" style="background-image:radial-gradient(ellipse at center,rgba(255,255,255,.07),transparent 70%),url(${wimg})"></div>` : '') + `<div class="atts">${['s', 'm', 'g', 'x'].map((sl) => { const has = w.att[sl]; const ok = def.slots.includes(sl); const src = has ? ` data-src="${S({ from: 'att', slot: i, aslot: sl, type: has })}"` : ''; return `<div class="att ${has ? 'has' : ''} ${ok ? '' : 'na'}" ${ok ? `data-drop="att" data-slot="${i}" data-a="${sl}"` : ''}${src}>${has ? escapeHtml(ATTACH[has].name) : SL[sl]}</div>`; }).join('')}</div><div class="hint" style="margin-top:6px">탭: 들기 · 끌어서 다른 칸과 교체 · 주변으로 끌면 버림</div>`;
       wEl.appendChild(d);
     });
     this.bindInvDrag();
@@ -589,14 +596,16 @@ export class Hud {
     // weapon panel
     const held = g.heldWeapon();
     const slotHtml = [0, 1, 2].map((i) => { const w = me.slots[i]; return w ? `<div class="slot pe ${me.held === i ? 'on' : ''}" data-i="${i}"><span class="k">${i + 1}</span>${escapeHtml(WEAPONS[w.id].name)}</div>` : ''; }).join('') +
-      ((me.inv.frag || me.inv.smoke) ? `<div class="slot pe ${me.held === 3 ? 'on' : ''}" data-i="3"><span class="k">5</span>${me.inv.frag ? '수류탄 ' + me.inv.frag : ''}${me.inv.frag && me.inv.smoke ? ' · ' : ''}${me.inv.smoke ? '연막 ' + me.inv.smoke : ''}</div>` : '');
+      (me.melee ? `<div class="slot pe ${me.held === 4 ? 'on' : ''}" data-i="4"><span class="k">4</span>${escapeHtml(ITEMS[me.melee].name)}</div>` : '') +
+      (g.throwCount() ? `<div class="slot pe ${me.held === 3 ? 'on' : ''}" data-i="3"><span class="k">5</span>${['frag', 'smoke', 'molotov', 'stun'].filter((t) => me.inv[t]).map((t) => ({ frag: '수류탄', smoke: '연막', molotov: '화염병', stun: '섬광' })[t] + ' ' + me.inv[t]).join(' · ')}</div>` : '');
     if (slotHtml !== this.lastSlots) { $('slots').innerHTML = slotHtml; this.lastSlots = slotHtml; }
     if (held) {
       const st = g.wstats(held); const d = st.d;
       $('wName').textContent = d.name; const res = me.inv[d.ammo] || 0;
       $('wAmmo').innerHTML = `${held.mag}<small>/ ${res}</small>`; $('wAmmo').classList.toggle('empty', held.mag === 0);
-      $('wMode').textContent = { auto: 'AUTO · 자동', single: 'SINGLE · 단발', burst: 'BURST · 점사' }[d.modes[held.mode]] + (st.zoom > 1.3 ? ` · ${st.zoom}x` : '');
-    } else if (me.held === 3) { $('wName').textContent = '투척'; $('wAmmo').innerHTML = `${me.inv[me.throwSel] || 0}<small>${ITEMS[me.throwSel].name}</small>`; $('wMode').textContent = me.cook >= 0 && me.throwSel === 'frag' ? `안전핀 제거 · ${Math.max(0, 4.5 - me.cook).toFixed(1)}초` : '좌클릭 유지 후 놓아서 투척'; }
+      $('wMode').textContent = { auto: 'AUTO · 자동', single: 'SINGLE · 단발', burst: 'BURST · 점사' }[d.modes[held.mode]] + (st.zoom > 1.3 ? ` · ${st.zoom}x` : '') + ` · ${held.zero || 100}m` + (me.holdingBreath ? ' · 숨 참는 중' : me.breathOut ? ' · 숨 고르는 중' : '');
+    } else if (me.held === 3) { $('wName').textContent = '투척'; $('wAmmo').innerHTML = `${me.inv[me.throwSel] || 0}<small>${ITEMS[me.throwSel].name}</small>`; $('wMode').textContent = me.cook >= 0 && (me.throwSel === 'frag' || me.throwSel === 'stun') ? `안전핀 제거 · ${Math.max(0, (me.throwSel === 'frag' ? 4.5 : 2.5) - me.cook).toFixed(1)}초` : '좌클릭 유지 후 놓아서 투척 · G/5 종류 변경'; }
+    else if (me.held === 4 && me.melee) { $('wName').textContent = '근접 무기'; $('wAmmo').innerHTML = `<small>${escapeHtml(ITEMS[me.melee].name)}</small>`; $('wMode').textContent = me.melee === 'pan' ? '좌클릭 휘두르기 · 등에 메면 총알을 막음' : '좌클릭 휘두르기'; }
     else { $('wName').textContent = '맨손'; $('wAmmo').innerHTML = '—'; $('wMode').textContent = ''; }
     const qh = [['bandage', '붕대', 7], ['firstaid', '구급', 8], ['medkit', '메디', 9], ['energy', '드링크', 0], ['painkiller', '주사', '-']].map(([k, n, key]) => `<div class="qi ${me.inv[k] ? '' : 'none'}">${n}<b>${me.inv[k] || 0}</b>${key}</div>`).join('');
     if (qh !== this.lastQuick) { $('quick').innerHTML = qh; this.lastQuick = qh; }

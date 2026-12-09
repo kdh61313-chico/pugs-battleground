@@ -203,7 +203,9 @@ export class Character {
     const key = id ? id + '|' + attKey(att) : null;
     if (key === this.gunKey) return; this.gunKey = key;
     this.gunHolder.clear(); this.gun = null;
+    if (this.meleeObj) { this.meleeObj.removeFromParent(); this.meleeObj = null; }
     if (id && WEAPONS[id]) { this.gun = weaponModel(id, att); this.gunHolder.add(this.gun); }
+    else if (id && ITEMS[id] && ITEMS[id].kind === 'melee') { const m = meleeModel(id); m.rotation.x = -0.25; m.position.set(0, -0.08, 0.02); this.bones.hdR.add(m); this.meleeObj = m; }
   }
   setBack(id) {
     if (id === this.backKey) return; this.backKey = id; this.backHolder.clear();
@@ -365,6 +367,18 @@ function attKey(att) { return att ? [att.s, att.m, att.g, att.x].map((x) => x ||
 
 // ---------- weapons (origin = right-hand grip, barrel along +Z) ----------
 const wCache = {};
+// melee weapons, built along +z with the grip at the origin
+function meleeParts(P, type) {
+  if (type === 'pan') { P.add(CYL(0.125, 0.115, 0.035, 18), 0x2a2a2c, 0, 0, 0.27); P.add(CYL(0.112, 0.112, 0.004, 18), 0x4a4a4e, 0, 0.018, 0.27); P.add(RB(0.03, 0.022, 0.2, 0.008), 0x3a2618, 0, 0.004, 0.06); }
+  else if (type === 'machete') { P.add(BOX(0.052, 0.006, 0.44), 0xb8bec4, 0, 0, 0.32); P.add(BOX(0.04, 0.0065, 0.03), 0x8a9096, 0, 0, 0.11); P.add(RB(0.03, 0.032, 0.14, 0.01), 0x1c1c1c, 0, 0, 0.02); }
+  else if (type === 'crowbar') { P.add(CYL(0.012, 0.012, 0.62, 8), 0x9a2820, 0, 0, 0.24, Math.PI / 2); P.add(CYL(0.011, 0.008, 0.1, 8), 0x9a2820, 0, 0.04, 0.56, 0.6); P.add(BOX(0.03, 0.006, 0.04), 0x9a2820, 0, 0.0, -0.08); }
+  else if (type === 'sickle') { P.add(RB(0.03, 0.03, 0.15, 0.01), 0x5a3a22, 0, 0, 0.02); const t = new THREE.TorusGeometry(0.13, 0.012, 5, 16, Math.PI * 1.1); P.add(t, 0x8a8e92, 0.0, 0, 0.2, Math.PI / 2, 0, 0, 1, 1, 0.35); }
+}
+export function meleeModel(type) {
+  const key = 'melee:' + type;
+  if (!iCache[key]) { const P = new Parts(); meleeParts(P, type); iCache[key] = P.build().geo; }
+  const m = new THREE.Mesh(iCache[key], weaponMat); m.castShadow = true; const g = new THREE.Group(); g.add(m); return g;
+}
 export function weaponModel(id, att) {
   const key = id + '|' + attKey(att);
   if (!wCache[key]) wCache[key] = buildWeapon(id, att || {});
@@ -541,8 +555,11 @@ export function itemModel(type) {
         else { P.add(CYL(0.016, 0.016, 0.16, 10), 0xf0f0f0, 0, 0.02, 0, 0, 0, Math.PI / 2); P.add(CYL(0.018, 0.018, 0.05, 10), it.color, 0.05, 0.02, 0, 0, 0, Math.PI / 2); }
       } else if (it.kind === 'throw') {
         if (type === 'frag') { P.add(SPH(0.055, 12, 10), it.color, 0, 0.06, 0, 0, 0, 0, 1, 1.15, 1); P.add(CYL(0.018, 0.018, 0.03, 8), 0x888888, 0, 0.13, 0); P.add(BOX(0.012, 0.06, 0.02), 0x888888, 0.025, 0.11, 0); }
+        else if (type === 'molotov') { P.add(CYL(0.045, 0.05, 0.14, 12), 0x6a8a3a, 0, 0.07, 0); P.add(CYL(0.016, 0.03, 0.06, 10), 0x6a8a3a, 0, 0.17, 0); P.add(BOX(0.04, 0.07, 0.02), 0xd8c8a0, 0, 0.22, 0, 0.3); }
+        else if (type === 'stun') { P.add(CYL(0.035, 0.035, 0.13, 12), it.color, 0, 0.065, 0); for (const y of [0.03, 0.065, 0.1]) P.add(CYL(0.037, 0.037, 0.012, 12), 0x22262a, 0, y, 0); P.add(CYL(0.016, 0.016, 0.03, 8), 0x888888, 0, 0.14, 0); }
         else { P.add(CYL(0.04, 0.04, 0.15, 14), it.color, 0, 0.075, 0); P.add(CYL(0.041, 0.041, 0.03, 14), 0xd8d8d0, 0, 0.1, 0); }
-      }
+      } else if (it.kind === 'melee') { meleeParts(P, type); }
+      else if (it.kind === 'belt') { P.add(new THREE.TorusGeometry(0.17, 0.025, 4, 20), it.color, 0, 0.03, 0, Math.PI / 2, 0, 0, 1, 1, 0.5); for (const a of [0.6, 1.4, 2.2]) P.add(RB(0.07, 0.08, 0.05, 0.01), 0x4a3c28, Math.sin(a) * 0.17, 0.05, Math.cos(a) * 0.17); }
     }
     if (!P.list.length) P.add(BOX(0.2, 0.2, 0.2), 0xff00ff, 0, 0.1, 0);
     const geo = P.build().geo;

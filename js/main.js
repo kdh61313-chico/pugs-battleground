@@ -147,7 +147,7 @@ app.applyQuality = applyQuality;
 
 // ---------- input ----------
 const inp = game.input;
-const GAME_KEYS = new Set(['Tab', 'Space', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyF', 'KeyM', 'KeyC', 'ControlLeft', 'ShiftLeft', 'KeyQ', 'KeyE', 'KeyR', 'KeyB', 'KeyG', 'KeyH', 'KeyT', 'KeyV', 'KeyX', 'KeyY', 'Equal', 'AltLeft']);
+const GAME_KEYS = new Set(['Tab', 'Space', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyF', 'KeyM', 'KeyC', 'ControlLeft', 'ShiftLeft', 'KeyQ', 'KeyE', 'KeyR', 'KeyB', 'KeyG', 'KeyH', 'KeyT', 'KeyV', 'KeyX', 'KeyY', 'Equal', 'AltLeft', 'PageUp', 'PageDown', 'KeyZ', 'Minus', 'Digit7', 'Digit8', 'Digit9', 'Digit0']);
 addEventListener('keydown', (e) => {
   if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT')) return;
   if (hud.screen === 'game' && (GAME_KEYS.has(e.code) || e.code.startsWith('Digit'))) e.preventDefault();
@@ -166,6 +166,7 @@ addEventListener('mousedown', (e) => {
   if (TOUCH && hud.touchMode && (e.sourceCapabilities ? e.sourceCapabilities.firesTouchEvents : false)) return;
   if (hud.screen !== 'game' || !hud.captured() || hud.anyOverlay()) return;
   if (e.button === 0) { inp.mouseL = true; inp.mouseLPressed = true; }
+  if (e.button === 1) { inp.midPress = true; e.preventDefault(); }
   if (e.button === 2) { inp.mouseR = true; inp.mouseRPress = true; }
 });
 addEventListener('mouseup', (e) => { if (e.button === 0) inp.mouseL = false; if (e.button === 2) inp.mouseR = false; });
@@ -264,3 +265,7 @@ setInterval(app.bgTick, 250);
   });
   window.__game = game;
 })().catch((e) => { console.error(e); document.getElementById('loadTxt').textContent = '로딩 실패: ' + e.message; });
+
+// PUBG walk is Ctrl: Ctrl+W would close the tab, so lock the keyboard while fullscreen and ask before leaving mid-match.
+document.addEventListener('fullscreenchange', () => { try { if (document.fullscreenElement && navigator.keyboard && navigator.keyboard.lock) navigator.keyboard.lock(); else if (navigator.keyboard && navigator.keyboard.unlock) navigator.keyboard.unlock(); } catch (e) {} });
+addEventListener('beforeunload', (e) => { if (game.mode === 'match' && game.me && game.me.st !== 'dead' && game.me.st !== 'spec' && !(game.match && game.match.ended)) { e.preventDefault(); e.returnValue = ''; } });

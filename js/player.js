@@ -1,6 +1,6 @@
 // ===== LAST CIRCLE · local player: movement, combat, inventory, camera =====
 import * as THREE from 'three';
-import { WEAPONS, AMMO, ATTACH, ITEMS, BASE_CAP, itemWeight, itemInfo, PRIMARY_CATS } from './data.js';
+import { WEAPONS, AMMO, ATTACH, ITEMS, BASE_CAP, VEST_CAP, THROWS, itemWeight, itemInfo, PRIMARY_CATS } from './data.js';
 import { Character, weaponModel } from './models.js';
 import { planePos } from './match.js';
 import { clamp, lerp, damp, dampAngle, angDiff } from './util.js';
@@ -31,7 +31,9 @@ export const PlayerMixin = {
     const sight = a.s ? ATTACH[a.s] : null;
     return { d, rv, rh, mag, reload, zoom: sight ? sight.zoom : (d.cat === 'PST' ? 1.1 : 1.2), reticle: sight ? sight.reticle : 'iron', scope: sight ? !!sight.scope : false, quiet: a.m === 'm_supp', noflash: a.m === 'm_flash' || a.m === 'm_supp', adsTime: a.g === 'g_ang' ? 0.14 : 0.22 };
   },
-  capacity() { return this.me.bag ? ITEMS[this.me.bag].cap : BASE_CAP; },
+  capacity() { const me = this.me; return BASE_CAP + (me.vest ? VEST_CAP : 0) + (me.belt ? ITEMS.belt.cap : 0) + (me.bag ? ITEMS[me.bag].cap : 0); },
+  throwCount() { const me = this.me; let n = 0; for (const t of THROWS) n += me.inv[t] || 0; return n; },
+  nextThrow(from) { const me = this.me; const i0 = THROWS.indexOf(from); for (let k = 1; k <= THROWS.length; k++) { const t = THROWS[(i0 + k) % THROWS.length]; if (me.inv[t]) return t; } return from; },
   load() { let s = 0; for (const k in this.me.inv) s += itemWeight(k, this.me.inv[k]); return s; },
   invAdd(type, qty) {
     const free = this.capacity() - this.load(); const w1 = itemWeight(type, 1);
@@ -79,6 +81,11 @@ export const PlayerMixin = {
       if (cur) this.dropItem(cur.type, 1, me.pos.x + 0.3, me.pos.y, me.pos.z + 0.3);
       me[info.kind] = { type, dur: ITEMS[type].dur };
       finish(); hudT(`${info.name} 착용`); ok = true;
+    } else if (info.kind === 'belt') {
+      if (me.belt) { hudT('이미 유틸리티 벨트를 차고 있습니다', 'warn'); } else { me.belt = true; finish(); hudT(`${info.name} 착용 (+50 용량)`); ok = true; }
+    } else if (info.kind === 'melee') {
+      if (me.melee) this.dropItem(me.melee, 1, me.pos.x + 0.3, me.pos.y, me.pos.z - 0.3);
+      me.melee = type; finish(); hudT(`${info.name} 획득 · [4]`); ok = true;
     } else if (info.kind === 'bag') {
       const cur = me.bag;
       if (cur) this.dropItem(cur, 1, me.pos.x + 0.3, me.pos.y, me.pos.z - 0.3);
@@ -95,6 +102,8 @@ export const PlayerMixin = {
     if (info.kind === 'attach') { const A = ATTACH[it.type]; return [0, 1, 2].some((i) => { const w = me.slots[i]; return w && WEAPONS[w.id].slots.includes(A.slot) && !w.att[A.slot] && this.attachFits(w, it.type); }); }
     if (info.kind === 'helm' || info.kind === 'vest') { const cur = me[info.kind]; return !cur || ITEMS[cur.type].lvl < info.lvl; }
     if (info.kind === 'bag') return !me.bag || ITEMS[me.bag].lvl < info.lvl;
+    if (info.kind === 'belt') return !me.belt;
+    if (info.kind === 'melee') return !me.melee || (it.type === 'pan' && me.melee !== 'pan');
     if (info.kind === 'weapon') return !me.slots[0] && !me.slots[1] && WEAPONS[it.type].cat !== 'PST';
     return false;
   },
@@ -209,15 +218,18 @@ export const PlayerMixin = {
   },
   dropGear(kind) {
     const me = this.me; if (kind === 'bag') { if (!me.bag) return; const t = me.bag; me.bag = null; if (this.load() > this.capacity()) { me.bag = t; this.hud.toast('가방을 비운 뒤 내려놓으세요', 'warn'); return; } this.dropItem(t, 1, me.pos.x, me.pos.y, me.pos.z + 0.5); }
-    else { if (!me[kind]) return; this.dropItem(me[kind].type, 1, me.pos.x, me.pos.y, me.pos.z + 0.5); me[kind] = null; }
+    else if (kind === 'belt') { if (!me.belt) return; me.belt = false; if (this.load() > this.capacity()) { me.belt = true; this.hud.toast('가방을 비운 뒤 내려놓으세요', 'warn'); return; } this.dropItem('belt', 1, me.pos.x, me.pos.y, me.pos.z + 0.5); }
+    else if (kind === 'melee') { if (!me.melee) return; this.dropItem(me.melee, 1, me.pos.x, me.pos.y, me.pos.z + 0.5); me.melee = null; if (me.held === 4) me.held = -1; }
+    else { if (!me[kind]) return; if (kind === 'vest') { const v = me.vest; me.vest = null; if (this.load() > this.capacity()) { me.vest = v; this.hud.toast('가방을 비운 뒤 내려놓으세요', 'warn'); return; } me.vest = v; } this.dropItem(me[kind].type, 1, me.pos.x, me.pos.y, me.pos.z + 0.5); me[kind] = null; }
     this.hud.refreshInventory();
   },
   equip(slot) {
     const me = this.me;
     if (slot === me.held) return;
     if (slot >= 0 && slot <= 2 && !me.slots[slot]) return;
-    if (slot === 3 && !(me.inv.frag || me.inv.smoke)) { this.hud.toast('투척 무기가 없습니다', 'warn'); return; }
-    if (slot === 3 && !me.inv[me.throwSel]) me.throwSel = me.inv.frag ? 'frag' : 'smoke';
+    if (slot === 3 && !this.throwCount()) { this.hud.toast('투척 무기가 없습니다', 'warn'); return; }
+    if (slot === 3 && !me.inv[me.throwSel]) me.throwSel = this.nextThrow(me.throwSel);
+    if (slot === 4 && !me.melee) { this.hud.toast('근접 무기가 없습니다', 'warn'); return; }
     if (me.action && me.action.kind === 'reload') me.action = null;
     me.held = slot; me.switchT = slot === -1 ? 0 : 0.45; me.ads = false; me.cook = -1;
     this.audio.ui('click');
@@ -279,6 +291,11 @@ export const PlayerMixin = {
       me.kh -= dmg * (head ? 1.2 : 1);
       if (me.kh <= 0) this.die(from, wpn, head);
       return;
+    }
+    // a frying pan carried on the hip stops bullets to the backside
+    if (!expl && !head && !leg && wpn && WEAPONS[wpn] && me.melee === 'pan' && me.held !== 4) {
+      const src0 = this.actors.get(from);
+      if (src0) { const ang = Math.atan2(src0.pos.x - me.pos.x, src0.pos.z - me.pos.z); if (Math.abs(angDiff(me.yaw, ang)) > 2.3 && Math.random() < 0.5) { this.audio.impact(me.pos, 'metal'); this.hud.toast('프라이팬이 총알을 막았습니다!'); return; } }
     }
     if (head && me.helm && !expl) { const H = ITEMS[me.helm.type]; dmg *= 1 - H.red; me.helm.dur -= raw; if (me.helm.dur <= 0) { me.helm = null; this.hud.toast('헬멧이 파괴되었습니다', 'warn'); } }
     else if (!head && !leg && me.vest) { const V = ITEMS[me.vest.type]; dmg *= 1 - V.red * (expl ? 0.6 : 1); me.vest.dur -= raw * (expl ? 0.5 : 1); if (me.vest.dur <= 0) { me.vest = null; this.hud.toast('방탄복이 파괴되었습니다', 'warn'); } }
@@ -418,15 +435,18 @@ export const PlayerMixin = {
     const canAct = me.st === 'ground';
     if (canAct && !this.hud.anyOverlay()) {
       if (press('Digit1')) this.equip(0); if (press('Digit2')) this.equip(1); if (press('Digit3')) this.equip(2);
-      if (press('Digit4')) this.equip(-1); if (press('Digit5') || press('KeyG')) { if (me.held === 3) { me.throwSel = me.throwSel === 'frag' ? 'smoke' : 'frag'; if (!me.inv[me.throwSel]) me.throwSel = me.throwSel === 'frag' ? 'smoke' : 'frag'; } else this.equip(3); }
-      if (press('KeyX')) this.equip(-1);
-      if (inp.wheel && !me.ads) { const order = [0, 1, 2, 3, -1]; let i = order.indexOf(me.held); for (let k = 0; k < 5; k++) { i = (i + (inp.wheel > 0 ? 1 : 4)) % 5; const s = order[i]; if (s === -1 || (s === 3 && (me.inv.frag || me.inv.smoke)) || (s >= 0 && s <= 2 && me.slots[s])) { this.equip(s); break; } } }
+      if (press('Digit4')) { if (me.melee) this.equip(me.held === 4 ? -1 : 4); else this.equip(-1); }
+      if (press('Digit5') || press('KeyG')) { if (me.held === 3) { const n = this.nextThrow(me.throwSel); if (n !== me.throwSel) { me.throwSel = n; me.cook = -1; this.hud.toast(ITEMS[n].name); } } else this.equip(3); }
+      if (press('KeyX')) this.equip(-1); // holster (PUBG: X)
+      if (inp.wheel && !me.ads) { const order = [0, 1, 2, 4, 3, -1]; let i = order.indexOf(me.held); for (let k = 0; k < 6; k++) { i = (i + (inp.wheel > 0 ? 1 : 5)) % 6; const s = order[i]; if (s === -1 || (s === 3 && this.throwCount()) || (s === 4 && me.melee) || (s >= 0 && s <= 2 && me.slots[s])) { this.equip(s); break; } } }
+      // zeroing (PageUp / PageDown, wheel click resets)
+      if (held && (press('PageUp') || press('PageDown') || inp.midPress)) { const d = WEAPONS[held.id]; const max = d.cat === 'SR' || d.cat === 'DMR' ? 1000 : d.cat === 'AR' || d.cat === 'LMG' ? 500 : d.cat === 'PST' || d.cat === 'SG' ? 100 : 300; const z0 = held.zero || 100; held.zero = inp.midPress ? 100 : clamp(z0 + (press('PageUp') ? 100 : -100), 100, max); if (held.zero !== z0 || inp.midPress) { this.hud.toast(`영점 ${held.zero}m`); this.audio.ui('click'); } }
       if (press('KeyR')) this.startReload();
       if (press('KeyB') && held) { const d = WEAPONS[held.id]; held.mode = (held.mode + 1) % d.modes.length; this.hud.toast({ auto: '자동', single: '단발', burst: '점사' }[d.modes[held.mode]]); this.audio.ui('click'); }
       if (press('KeyH')) this.smartHeal();
       if (press('Digit7')) this.useItem('bandage'); if (press('Digit8')) this.useItem('firstaid'); if (press('Digit9')) this.useItem('medkit');
       if (press('Digit0')) this.useItem('energy'); if (press('Minus')) this.useItem('painkiller');
-      if (press('KeyC') || press('ControlLeft')) { if (me.prone) { me.prone = false; me.crouch = true; } else if (me.crouch) { const c = W.ceilingAbove(me.pos.x, me.pos.z, me.pos.y + 1.0); if (c > me.pos.y + 1.85) me.crouch = false; } else me.crouch = true; }
+      if (press('KeyC')) { if (me.prone) { me.prone = false; me.crouch = true; } else if (me.crouch) { const c = W.ceilingAbove(me.pos.x, me.pos.z, me.pos.y + 1.0); if (c > me.pos.y + 1.85) me.crouch = false; } else me.crouch = true; }
       if (press('KeyZ')) { if (me.prone) { me.prone = false; me.crouch = true; } else { me.prone = true; me.crouch = false; me.sprinting = false; } }
       if (press('KeyT')) this.pingAim();
     }
@@ -465,6 +485,8 @@ export const PlayerMixin = {
     me.sprinting = sprintReq && !me.crouch;
     if (me.sprinting && me.action && me.action.kind === 'use' && me.action.type !== 'bandage' && me.action.type !== 'energy') me.action = null;
     let spd = me.st === 'down' ? 1.0 : me.st === 'swim' ? 2.6 : me.prone ? 1.1 : me.sprinting ? 6.4 : me.crouch ? 2.3 : 4.7;
+    me.walking = key('ControlLeft') && me.st === 'ground' && !me.sprinting;
+    if (me.walking) spd = Math.min(spd, me.prone ? 0.8 : me.crouch ? 1.4 : 1.8); // PUBG Ctrl-walk: quiet
     if (me.ads && me.st === 'ground') spd = Math.min(spd, me.crouch ? 1.6 : 2.6);
     if (me.action && me.action.kind === 'use') spd = Math.min(spd, 1.8);
     if (me.action && me.action.kind === 'revive') spd = 0;
@@ -505,18 +527,23 @@ export const PlayerMixin = {
     me.pos.copy(np);
     me.hspeed = Math.hypot(me.vel.x, me.vel.z);
     // footsteps
-    if (me.onGround && me.hspeed > 1.2 && me.st === 'ground') { me.stepT -= dt * me.hspeed; if (me.stepT <= 0) { me.stepT = 2.1; this.audio.step(undefined, me.sprinting ? 0.5 : me.crouch ? 0.12 : 0.3, ground > th + 0.1 ? 'hard' : 'grass'); } }
+    if (me.onGround && me.hspeed > 1.2 && me.st === 'ground') { me.stepT -= dt * me.hspeed; if (me.stepT <= 0) { me.stepT = 2.1; this.audio.step(undefined, me.sprinting ? 0.5 : me.crouch || me.walking ? 0.12 : 0.3, ground > th + 0.1 ? 'hard' : 'grass'); } }
 
     // ===== shooting =====
     me.cool -= dt; me.switchT -= dt; me.boltT -= dt; me.punchT -= dt;
     const busy = me.action && (me.action.kind === 'use' || me.action.kind === 'revive');
     const canShoot = me.st === 'ground' && !busy && me.switchT <= 0 && !this.hud.anyOverlay() && locked;
     // ADS
-    if (this.settings.adsToggle) { if (inp.mouseRPress) me.adsLatch = !me.adsLatch; } else me.adsLatch = inp.mouseR;
-    inp.mouseRPress = false;
-    if (!held || me.sprinting || (me.action && me.action.kind === 'reload')) me.adsLatch = this.settings.adsToggle ? false : me.adsLatch;
+    if (this.settings.adsToggle) { if (inp.mouseRPress) me.adsLatch = !me.adsLatch; }
+    else { // PUBG style: quick tap toggles ADS, holding aims only while held
+      if (inp.mouseRPress) { if (me.adsLatch && me.adsTap) { me.adsLatch = false; me.adsTap = false; } else { me.adsLatch = true; me.adsTap = false; me.rHeldT = 0; } }
+      else if (inp.mouseR && me.adsLatch && !me.adsTap) me.rHeldT += dt;
+      else if (!inp.mouseR && me.adsLatch && !me.adsTap) { if (me.rHeldT < 0.23) me.adsTap = true; else me.adsLatch = false; }
+    }
+    inp.mouseRPress = false; inp.midPress = false;
+    if (!held || me.sprinting || (me.action && me.action.kind === 'reload')) { me.adsLatch = false; me.adsTap = false; }
     const wantAds = canShoot && (held || me.held === -1) && me.adsLatch && held && !(me.action && me.action.kind === 'reload') && !me.sprinting;
-    me.ads = !!wantAds;
+    me.ads = !!wantAds && this.heldWeapon() === held; // weapon may have been switched this frame
     const st = held ? this.wstats(held) : null;
     me.adsK = damp(me.adsK, me.ads ? 1 : 0, me.ads ? 1 / (st ? st.adsTime : 0.2) * 1.4 : 14, dt);
     if (held && canShoot) {
@@ -541,6 +568,13 @@ export const PlayerMixin = {
     }
     // melee
     if (me.held === -1 && canShoot && inp.mouseLPressed && me.punchT <= 0) this.punch();
+    if (me.held === 4 && canShoot && inp.mouseLPressed && me.punchT <= 0 && me.melee) this.punch(ITEMS[me.melee]);
+    // hold breath while scoped (Shift): steadier aim for ~5 s, then you have to breathe
+    const scoped = me.ads && st && st.scope;
+    me.breath = me.breath ?? 5;
+    me.holdingBreath = scoped && key('ShiftLeft') && me.breath > 0 && !me.breathOut;
+    if (me.holdingBreath) { me.breath -= dt; if (me.breath <= 0) { me.breathOut = 3; this.audio.ui('hurt'); } } else me.breath = Math.min(5, me.breath + dt * 1.2);
+    if (me.breathOut) { me.breathOut = Math.max(0, me.breathOut - dt); }
     inp.mouseLPressed = false;
 
     // recoil recovery
@@ -605,6 +639,7 @@ export const PlayerMixin = {
     const origin = this.muzzleOrigin(_o).clone();
     const target = this.aimPoint(new THREE.Vector3());
     const dir = target.sub(origin).normalize();
+    { const Z = w.zero || 100; dir.y += 9.8 * Z / (2 * d.vel * d.vel); dir.normalize(); }
     const moving = me.hspeed > 1;
     let spread = me.ads ? d.ads * (me.prone ? 0.6 : 1) : d.hip * (moving ? 1.5 : 1) * (me.prone ? 0.6 : me.crouch ? 0.8 : 1) * (me.onGround ? 1 : 2.4);
     spread *= Math.PI / 180;
@@ -643,7 +678,7 @@ export const PlayerMixin = {
   throwGrenade() {
     const me = this.me; const type = me.throwSel;
     if (this.invTake(type, 1) <= 0) { me.cook = -1; return; }
-    const fuse = type === 'frag' ? Math.max(0.05, 4.5 - me.cook) : 1.8;
+    const fuse = type === 'frag' ? Math.max(0.05, 4.5 - me.cook) : type === 'stun' ? Math.max(0.05, 2.5 - me.cook) : type === 'molotov' ? 6 : 1.8;
     const cam = this.camera; cam.getWorldDirection(_t);
     const o = _o.set(me.pos.x, me.pos.y + 1.6, me.pos.z).addScaledVector(_t, 0.5);
     const v = _t.clone().multiplyScalar(me.ads ? 12 : 19).add(new THREE.Vector3(0, 3, 0)).add(me.vel);
@@ -651,19 +686,20 @@ export const PlayerMixin = {
     const r = (x) => Math.round(x * 100) / 100;
     this.emit('gr', type, r(o.x), r(o.y), r(o.z), r(v.x), r(v.y), r(v.z), r(fuse));
     me.cook = -1;
-    if (!me.inv[type]) { const other = type === 'frag' ? 'smoke' : 'frag'; if (me.inv[other]) me.throwSel = other; else this.equip(me.slots[0] ? 0 : me.slots[1] ? 1 : me.slots[2] ? 2 : -1); }
+    if (!me.inv[type]) { if (this.throwCount()) me.throwSel = this.nextThrow(type); else this.equip(me.slots[0] ? 0 : me.slots[1] ? 1 : me.slots[2] ? 2 : -1); }
     this.hud.refreshInventory();
   },
-  punch() {
-    const me = this.me; me.punchT = 0.5; me.punchAnim = 1;
+  punch(mw) {
+    const me = this.me; me.punchT = mw ? mw.rate : 0.5; me.punchAnim = 1;
+    const dmgV = mw ? mw.dmg : 18, rng = mw ? mw.range : 1.7, wname = mw ? me.melee : 'fist';
     const fx = Math.sin(me.yaw), fz = Math.cos(me.yaw);
     { const gh = this.world.raycast(me.pos.x, me.pos.y + 1.4, me.pos.z, fx, 0, fz, 1.4, false, 1); if (gh && gh.kind === 'glass') this.shatterGlass(gh.pane, true); }
     for (const a of this.actors.values()) {
       if (!a.alive || (a.team === this.myTeam && this.match.mode > 1)) continue;
       const dx = a.pos.x - me.pos.x, dz = a.pos.z - me.pos.z; const d = Math.hypot(dx, dz);
-      if (d < 1.7 && Math.abs(a.pos.y - me.pos.y) < 1.2 && (dx * fx + dz * fz) / d > 0.6) {
-        this.hud.hitMarker('body', false); this.audio.ui('hit'); me.dmg += 18;
-        if (a.isBot && this.isHost) this.bots.damage(a.id, 18, 4, 'fist', this.myPeer); else this.emit('h', a.id, 18, 4, 'fist', this.myPeer);
+      if (d < rng && Math.abs(a.pos.y - me.pos.y) < 1.2 && (dx * fx + dz * fz) / d > 0.6) {
+        this.hud.hitMarker('body', false); this.audio.ui('hit'); me.dmg += dmgV; if (mw) this.audio.impact(a.pos, 'metal');
+        if (a.isBot && this.isHost) this.bots.damage(a.id, dmgV, 4, wname, this.myPeer); else this.emit('h', a.id, dmgV, 4, wname, this.myPeer);
         break;
       }
     }
@@ -678,7 +714,10 @@ export const PlayerMixin = {
   updateCamera(dt) {
     const me = this.me, cam = this.camera, W = this.world, S = this.settings;
     const held = this.heldWeapon(); const st = held ? this.wstats(held) : null;
-    const yaw = me.yaw + me.kickYaw * 0.4 + (me.freeYaw || 0), pitch = clamp(me.pitch + me.kick * 0.5 + (me.freePitch || 0), -1.5, 1.5);
+    // scope sway (PUBG-like): calmer when prone/crouched, almost none while holding breath, worse when out of breath
+    let swX = 0, swY = 0;
+    if (me.ads && st && st.scope) { const tt = performance.now() / 1000; const A = 0.0045 * Math.min(2, st.zoom / 4 + 0.5) * (me.prone ? 0.3 : me.crouch ? 0.6 : 1) * (me.holdingBreath ? 0.1 : me.breathOut ? 2 : 1) * (me.hspeed > 0.5 ? 1.8 : 1); swX = Math.sin(tt * 0.83) * A + Math.sin(tt * 2.1) * A * 0.3; swY = Math.cos(tt * 1.17) * A * 0.7; }
+    const yaw = me.yaw + me.kickYaw * 0.4 + (me.freeYaw || 0) + swX, pitch = clamp(me.pitch + me.kick * 0.5 + (me.freePitch || 0) + swY, -1.5, 1.5);
     this.camYaw = yaw;
     const cp = Math.cos(pitch);
     const fwd = _f.set(Math.sin(yaw) * cp, Math.sin(pitch), Math.cos(yaw) * cp);
@@ -701,7 +740,7 @@ export const PlayerMixin = {
       if ((me.ads || me.fpp) && me.st === 'ground' && !me.mantle) {
         cam.position.copy(pivot).addScaledVector(fwd, me.prone ? 0.2 : 0.1);
         if (me.fpp && !me.ads) { const bob = Math.sin(this.vmBobT || 0); cam.position.y += bob * 0.025 * Math.min(1, me.hspeed / 5); }
-        if (me.ads) { const z = st.zoom; fov = lerp(S.fov, Math.atan(Math.tan((S.fov * Math.PI) / 360) / z) * 360 / Math.PI, me.adsK); this.curZoom = lerp(1, z, me.adsK); }
+        if (me.ads && st) { const z = st.zoom; fov = lerp(S.fov, Math.atan(Math.tan((S.fov * Math.PI) / 360) / z) * 360 / Math.PI, me.adsK); this.curZoom = lerp(1, z, me.adsK); }
         showSelf = false;
         C.dist = 0.5;
       } else {
