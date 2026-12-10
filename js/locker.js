@@ -1,9 +1,9 @@
 // Locker: crate opening (roulette reveal), wardrobe with live character preview, career stats.
 import * as THREE from 'three';
-import { Character } from './models.js';
-import { RARITY, SKIN_LIST, SKINS_BY_ID, CRATES, openCrate, saveProfile, parseOutfit, outfitCode } from './skins.js';
-import { PLAYER_COLORS } from './data.js';
-import { escapeHtml } from './util.js';
+import { Character } from './models.js?v=1796876081';
+import { RARITY, SKIN_LIST, SKINS_BY_ID, CRATES, openCrate, saveProfile, parseOutfit, outfitCode } from './skins.js?v=1796876081';
+import { PLAYER_COLORS } from './data.js?v=1796876081';
+import { escapeHtml } from './util.js?v=1796876081';
 
 const $ = (id) => document.getElementById(id);
 const hex = (c) => '#' + c.toString(16).padStart(6, '0');

@@ -1,10 +1,11 @@
 // ===== LAST CIRCLE · HUD, menus, inventory, maps =====
 import * as THREE from 'three';
-import { WEAPONS, AMMO, ATTACH, ITEMS, itemInfo, itemWeight, PLAYER_COLORS, TEAM_COLORS, TOWNS } from './data.js';
-import { fmtTime, escapeHtml, clamp } from './util.js';
-import { planePos } from './match.js';
-import { IconMaker } from './icons.js';
-import { recordMatch } from './skins.js';
+import { WEAPONS, AMMO, ATTACH, ITEMS, itemInfo, itemWeight, PLAYER_COLORS, TEAM_COLORS, TOWNS } from './data.js?v=1796876081';
+import { fmtTime, escapeHtml, clamp } from './util.js?v=1796876081';
+import { planePos } from './match.js?v=1796876081';
+import { GAME_VER } from './data.js?v=1796876081';
+import { IconMaker } from './icons.js?v=1796876081';
+import { recordMatch } from './skins.js?v=1796876081';
 
 const $ = (id) => document.getElementById(id);
 const hex = (n) => '#' + n.toString(16).padStart(6, '0');
@@ -99,8 +100,18 @@ export class Hud {
     $('chatIn').addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') { g.sendChat(e.target.value); e.target.value = ''; } });
   }
   lobbyToast(t) { this.chat('알림', t); }
+  netLine() {
+    const g = this.g, el = $('lNet'); if (!el || this.screen !== 'lobby') return;
+    const n = g.net; let txt = '';
+    if (n && n.p2p && n.status) { const s = n.status(); txt = `연결: 직접 ${s.direct}명 · 중계 ${s.relay}명 · 중계 서버 ${s.brokers}/${s.total}`; if (!s.brokers && !s.direct) txt += ' — 연결 중…'; }
+    let old = 0; if (n) for (const p of n.peers()) { const v = (p.presence || {}).v; if (v != null && v !== GAME_VER && !p.sameTab) old++; }
+    if (old) txt += ` · ⚠ 다른 버전 ${old}명: 모두 새로고침(Ctrl+F5) 해주세요`;
+    el.textContent = txt; el.style.color = old ? '#ff8a6a' : '';
+    if (old && !this.verWarned) { this.verWarned = true; this.chat('알림', '다른 버전으로 접속한 사람이 있어 서로 안 보입니다. 모두 페이지를 새로고침(Ctrl+F5) 해주세요.'); }
+  }
   updateLobby() {
     const g = this.g; if (this.screen !== 'lobby') return;
+    this.netLine();
     $('lCode').textContent = g.code || '-----';
     const peers = g.lobbyPeers(); const host = g.hostPeer(); const isHost = g.isHost;
     const hs = g.hostState() || g.g || {};

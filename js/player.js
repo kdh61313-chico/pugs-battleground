@@ -1,11 +1,11 @@
 // ===== LAST CIRCLE · local player: movement, combat, inventory, camera =====
 import * as THREE from 'three';
-import { WEAPONS, AMMO, ATTACH, ITEMS, BASE_CAP, VEST_CAP, THROWS, itemWeight, itemInfo, PRIMARY_CATS } from './data.js';
-import { Character, weaponModel } from './models.js';
-import { planePos } from './match.js';
-import { clamp, lerp, damp, dampAngle, angDiff } from './util.js';
-import { PLAYER_COLORS } from './data.js';
-import { outfitCode, parseOutfit, SKINS_BY_ID } from './skins.js';
+import { WEAPONS, AMMO, ATTACH, ITEMS, BASE_CAP, VEST_CAP, THROWS, itemWeight, itemInfo, PRIMARY_CATS } from './data.js?v=1796876081';
+import { Character, weaponModel } from './models.js?v=1796876081';
+import { planePos } from './match.js?v=1796876081';
+import { clamp, lerp, damp, dampAngle, angDiff } from './util.js?v=1796876081';
+import { PLAYER_COLORS } from './data.js?v=1796876081';
+import { outfitCode, parseOutfit, SKINS_BY_ID } from './skins.js?v=1796876081';
 
 const G = 20;
 const _f = new THREE.Vector3(), _r = new THREE.Vector3(), _d = new THREE.Vector3(), _o = new THREE.Vector3(), _t = new THREE.Vector3(), _q = new THREE.Vector3();

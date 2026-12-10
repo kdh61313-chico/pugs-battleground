@@ -1,9 +1,9 @@
 // ===== LAST CIRCLE · actors (remote players & bots) + hitboxes =====
 import * as THREE from 'three';
-import { Character } from './models.js';
-import { SKINS_BY_ID } from './skins.js';
-import { PLAYER_COLORS } from './data.js';
-import { lerp, angDiff } from './util.js';
+import { Character } from './models.js?v=1796876081';
+import { SKINS_BY_ID } from './skins.js?v=1796876081';
+import { PLAYER_COLORS } from './data.js?v=1796876081';
+import { lerp, angDiff } from './util.js?v=1796876081';
 
 export const ST = ['plane', 'fall', 'chute', 'ground', 'down', 'dead', 'swim', 'spec', 'drive', 'ride'];
 export const STI = Object.fromEntries(ST.map((s, i) => [s, i]));

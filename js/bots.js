@@ -1,10 +1,10 @@
 // ===== LAST CIRCLE · bot AI (simulated by the room host only) =====
-import { randomOutfit } from './skins.js';
+import { randomOutfit } from './skins.js?v=1796876081';
 import * as THREE from 'three';
-import { WEAPONS, botName, ITEMS } from './data.js';
-import { Actor, STI, WIDS } from './actor.js';
-import { planePos } from './match.js';
-import { mulberry32, clamp, damp, dampAngle, angDiff, pick, rand, weightedPick } from './util.js';
+import { WEAPONS, botName, ITEMS } from './data.js?v=1796876081';
+import { Actor, STI, WIDS } from './actor.js?v=1796876081';
+import { planePos } from './match.js?v=1796876081';
+import { mulberry32, clamp, damp, dampAngle, angDiff, pick, rand, weightedPick } from './util.js?v=1796876081';
 
 const G = 20;
 const BOT_WEAPONS = [['m5c', 10], ['kv47', 9], ['sable', 5], ['stinger', 8], ['vex', 6], ['breacher', 5], ['ranger', 3], ['hawk', 4], ['longbow', 3], ['p9', 4]];

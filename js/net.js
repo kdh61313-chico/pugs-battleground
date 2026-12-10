@@ -87,7 +87,14 @@ const APP_ID = 'last-circle-br.kdh61313-chico.v3';
 // Relay fallback: when two browsers can't open a direct WebRTC link (strict NAT, mobile data, company Wi-Fi),
 // game state also flows through public MQTT-over-WebSocket brokers. Direct links win whenever they exist.
 const MQTT_URL = 'https://cdn.jsdelivr.net/npm/mqtt@5.17.0/dist/mqtt.esm.js';
-const BROKERS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081'];
+// Port 443 brokers first: school/office/mobile networks often block the unusual ports (8084, 8884, 8081).
+const BROKERS = [
+  ['wss://mqtt.eclipseprojects.io:443/mqtt', {}],
+  ['wss://public.cloud.shiftr.io:443', { username: 'public', password: 'public' }],
+  ['wss://broker.hivemq.com:8884/mqtt', {}],
+  ['wss://test.mosquitto.org:8081', {}],
+  ['wss://broker.emqx.io:8084/mqtt', {}],
+];
 export class P2PNet {
   constructor() {
     this.lib = null; this.room = null; this.available = false; this.connected = false; this.p2p = true;
@@ -120,7 +127,7 @@ export class P2PNet {
       this.lastRtc.set(id, Date.now());
       this.deliver(id, data);
     });
-    this.lastRtc = new Map(); this.relayPeers = new Map(); this.relaySeq = 0; this.relaySeen = new Map();
+    this.lastRtc = new Map(); this.relayPeers = new Map(); this.relaySeq = 0; this.relaySeen = new Map(); this.heardBy = new Map();
     room.onPeerJoin((c) => {
 
       const id = typeof c === 'string' ? c : c.peerId;
@@ -152,8 +159,8 @@ export class P2PNet {
       const lib = (await this.mqLib) || await import(/* @vite-ignore */ MQTT_URL); const connect = lib.connect || (lib.default && lib.default.connect);
       if (this.room !== myRoom || !connect) return;
       this.topic = 'lastcircle/' + APP_ID + '/' + code.toLowerCase();
-      this.mq = BROKERS.map((url) => {
-        const c = connect(url, { clientId: 'lc_' + Math.random().toString(36).slice(2, 12), clean: true, connectTimeout: 6000, reconnectPeriod: 4000, keepalive: 30 });
+      this.mq = BROKERS.map(([url, auth]) => {
+        const c = connect(url, { clientId: 'lc_' + Math.random().toString(36).slice(2, 12), clean: true, connectTimeout: 7000, reconnectPeriod: 3000, keepalive: 30, ...auth });
         c.on('connect', () => { c.subscribe(this.topic); this.relayHello(); });
         c.on('message', (t, buf) => this.onRelay(buf));
         c.on('error', () => {});
@@ -166,8 +173,11 @@ export class P2PNet {
     if (!this.mq) return; const msg = JSON.stringify(obj);
     for (const c of this.mq) if (c.connected) { try { c.publish(this.topic, msg, { qos: 0 }); } catch (e) {} }
   }
-  relayHello() { this.relayPub({ f: this.myPeer, s: ++this.relaySeq, hb: 1 }); }
-  relayNeeded() { const now = Date.now(); for (const [id, t] of this.relayPeers) if (now - t < 8000 && !(now - (this.lastRtc.get(id) || 0) < 2500)) return true; return false; }
+  rtcHeard() { const now = Date.now(), out = []; for (const [id, t] of this.lastRtc) if (now - t < 2500) out.push(id); return out; }
+  relayHello() { this.relayPub({ f: this.myPeer, s: ++this.relaySeq, hb: 1, r: this.rtcHeard() }); }
+  // relay is needed for a peer unless BOTH directions of the direct link work (they hear us and we hear them)
+  relayNeeded() { const now = Date.now(); for (const [id, t] of this.relayPeers) if (now - t < 8000 && (!(now - (this.lastRtc.get(id) || 0) < 2500) || !this.heardBy.get(id))) return true; return false; }
+  status() { const now = Date.now(); let direct = 0, relay = 0; for (const id of this.others.keys()) { if (now - (this.lastRtc.get(id) || 0) < 3000) direct++; else relay++; } return { brokers: this.mq ? this.mq.filter((c) => c.connected).length : 0, total: BROKERS.length, direct, relay }; }
   onRelay(buf) {
     let m; try { m = JSON.parse(typeof buf === 'string' ? buf : new TextDecoder().decode(buf)); } catch (e) { return; }
     if (!m || !m.f || m.f === this.myPeer) return;
@@ -175,8 +185,9 @@ export class P2PNet {
     this.relaySeen.set(m.f, m.s);
     const isNew = !this.relayPeers.has(m.f) || Date.now() - this.relayPeers.get(m.f) > 8000;
     this.relayPeers.set(m.f, Date.now());
+    if (Array.isArray(m.r)) this.heardBy.set(m.f, m.r.includes(this.myPeer));
     if (isNew) { this.relayHello(); if (this.mine) this.relayPub({ f: this.myPeer, s: ++this.relaySeq, d: this.mine }); }
-    if (m.d && !(Date.now() - (this.lastRtc.get(m.f) || 0) < 2500)) { this.viaRelay = true; this.deliver(m.f, m.d); }
+    if (m.d && !(Date.now() - (this.lastRtc.get(m.f) || 0) < 1500)) { this.viaRelay = true; this.deliver(m.f, m.d); }
   }
   relayTick() {
     if (!this.room) return; const now = Date.now();

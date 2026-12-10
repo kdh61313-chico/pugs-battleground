@@ -1,16 +1,16 @@
 // ===== LAST CIRCLE · game core: lobby/net sync, match lifecycle, items, bullets, grenades =====
 import * as THREE from 'three';
-import { GAME_VER, WEAPONS, AMMO, ATTACH, ITEMS, itemInfo, botName, PLAYER_COLORS } from './data.js';
-import { Actor, ST, STI, WIDS } from './actor.js';
-import { makePlane, planePos, makeZones, zoneAt, makeLoot, makeCare, makeRedZones } from './match.js';
-import { itemModel, crateModel, careChuteModel, planeModel, weaponModel } from './models.js';
-import { clamp, lerp, mulberry32 } from './util.js';
-import { LocalNet } from './net.js';
-import { glintMaterial } from './effects.js';
-import { PlayerMixin, newMe } from './player.js';
-import { BotManager } from './bots.js';
-import { Vehicles } from './vehicles.js';
-import { outfitCode, parseOutfit, randomOutfit } from './skins.js';
+import { GAME_VER, WEAPONS, AMMO, ATTACH, ITEMS, itemInfo, botName, PLAYER_COLORS } from './data.js?v=1796876081';
+import { Actor, ST, STI, WIDS } from './actor.js?v=1796876081';
+import { makePlane, planePos, makeZones, zoneAt, makeLoot, makeCare, makeRedZones } from './match.js?v=1796876081';
+import { itemModel, crateModel, careChuteModel, planeModel, weaponModel } from './models.js?v=1796876081';
+import { clamp, lerp, mulberry32 } from './util.js?v=1796876081';
+import { LocalNet } from './net.js?v=1796876081';
+import { glintMaterial } from './effects.js?v=1796876081';
+import { PlayerMixin, newMe } from './player.js?v=1796876081';
+import { BotManager } from './bots.js?v=1796876081';
+import { Vehicles } from './vehicles.js?v=1796876081';
+import { outfitCode, parseOutfit, randomOutfit } from './skins.js?v=1796876081';
 
 const SEND_DT = 1 / 15, LOBBY_SEND_DT = 0.4;
 const INTERP = 140; // ms

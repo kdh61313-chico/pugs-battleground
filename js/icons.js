@@ -1,7 +1,7 @@
 // Item thumbnails: renders the real 3D item/weapon models into small images for the inventory (PUBG-style item art).
 import * as THREE from 'three';
-import { WEAPONS, ITEMS } from './data.js';
-import { weaponModel, itemModel, meleeModel } from './models.js';
+import { WEAPONS, ITEMS } from './data.js?v=1796876081';
+import { weaponModel, itemModel, meleeModel } from './models.js?v=1796876081';
 
 export class IconMaker {
   constructor(renderer) {

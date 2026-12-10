@@ -1,20 +1,20 @@
 // ===== LAST CIRCLE · boot =====
 import * as THREE from 'three';
-import { World } from './world.js';
-import { Effects } from './effects.js';
-import { Audio } from './audio.js';
-import { Hud } from './hud.js';
-import { Game } from './game.js';
-import { Net, LocalNet, P2PNet, makeCode, cleanCode } from './net.js';
-import { PLAYER_COLORS } from './data.js';
-import { TouchControls, isTouchDevice } from './touch.js';
+import { World } from './world.js?v=1796876081';
+import { Effects } from './effects.js?v=1796876081';
+import { Audio } from './audio.js?v=1796876081';
+import { Hud } from './hud.js?v=1796876081';
+import { Game } from './game.js?v=1796876081';
+import { Net, LocalNet, P2PNet, makeCode, cleanCode } from './net.js?v=1796876081';
+import { PLAYER_COLORS } from './data.js?v=1796876081';
+import { TouchControls, isTouchDevice } from './touch.js?v=1796876081';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { loadProfile } from './skins.js';
-import { Locker } from './locker.js';
+import { loadProfile } from './skins.js?v=1796876081';
+import { Locker } from './locker.js?v=1796876081';
 
 // ---------- settings ----------
 const DEF = { name: '생존자' + Math.floor(Math.random() * 900 + 100), color: Math.floor(Math.random() * PLAYER_COLORS.length), sens: 1, adsSens: 0.8, fov: 78, vol: 0.7, quality: 'med', invertY: false };
@@ -276,3 +276,5 @@ setInterval(app.bgTick, 250);
 // PUBG walk is Ctrl: Ctrl+W would close the tab, so lock the keyboard while fullscreen and ask before leaving mid-match.
 document.addEventListener('fullscreenchange', () => { try { if (document.fullscreenElement && navigator.keyboard && navigator.keyboard.lock) navigator.keyboard.lock(); else if (navigator.keyboard && navigator.keyboard.unlock) navigator.keyboard.unlock(); } catch (e) {} });
 addEventListener('beforeunload', (e) => { if (game.mode === 'match' && game.me && game.me.st !== 'dead' && game.me.st !== 'spec' && !(game.match && game.match.ended)) { e.preventDefault(); e.returnValue = ''; } });
+
+setInterval(() => { try { hud.netLine(); } catch (e) {} }, 1000);

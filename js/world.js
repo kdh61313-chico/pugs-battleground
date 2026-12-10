@@ -1,7 +1,7 @@
 // ===== LAST CIRCLE · world (island terrain, towns, vegetation, collision) =====
 import * as THREE from 'three';
-import { makeNoise, mulberry32, clamp, smoothstep, lerp, segPointDist2, rand, randInt, pick } from './util.js';
-import { TOWNS, ROADS, MAP_SEED } from './data.js';
+import { makeNoise, mulberry32, clamp, smoothstep, lerp, segPointDist2, rand, randInt, pick } from './util.js?v=1796876081';
+import { TOWNS, ROADS, MAP_SEED } from './data.js?v=1796876081';
 
 export const HALF = 1000, SIZE = 2000, N = 401, CELL = SIZE / (N - 1);
 const TEX = 1024, TEXG = 2048;

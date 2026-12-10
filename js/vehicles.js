@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { mulberry32, clamp, damp, dampAngle, angDiff } from './util.js';
+import { mulberry32, clamp, damp, dampAngle, angDiff } from './util.js?v=1796876081';
 
 export const VTYPES = {
   sedan: { name: '세단', seats: 4, max: 27, acc: 8.5, hp: 380, len: 4.3, wid: 1.8, hgt: 1.45, colors: [0x8a1e1e, 0x1e3a6a, 0xc8c8c4, 0x2a2c2e, 0x4a5a3a] },

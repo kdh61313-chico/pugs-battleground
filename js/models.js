@@ -1,8 +1,8 @@
 // ===== LAST CIRCLE · procedural models (characters w/ IK, weapons, gear, items, plane) =====
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { WEAPONS, ITEMS, AMMO, ATTACH } from './data.js';
-import { SKINS_BY_ID } from './skins.js';
+import { WEAPONS, ITEMS, AMMO, ATTACH } from './data.js?v=1796876081';
+import { SKINS_BY_ID } from './skins.js?v=1796876081';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3(), _v4 = new THREE.Vector3();

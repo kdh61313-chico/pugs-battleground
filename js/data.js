@@ -1,5 +1,5 @@
 // ===== LAST CIRCLE · game data (all names/stats original) =====
-export const GAME_VER = 3;
+export const GAME_VER = 4;
 
 // ---- ammo ----
 export const AMMO = {
